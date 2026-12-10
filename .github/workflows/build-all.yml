@@ -1,0 +1,146 @@
+name: Build All Platforms (Windows .exe + Android .apk + iOS .ipa + OTA)
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: 'Publish GitHub Release with .exe, .apk, .ipa, and OTA bundle'
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows-and-ota:
+    name: Windows (.exe) & Mobile OTA Bundle
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm ci
+      - name: Ensure config.json exists for packaging
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "config.json")) {
+            if ($env:TG_API_ID -and $env:TG_API_HASH) {
+              @{ apiId = [int]$env:TG_API_ID; apiHash = $env:TG_API_HASH } | ConvertTo-Json | Set-Content -Path "config.json" -Encoding UTF8
+            } else {
+              "{}" | Set-Content -Path "config.json" -Encoding UTF8
+            }
+          }
+      - run: npm run dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-exe-and-ota
+          path: |
+            dist/*.exe
+            dist/ota-bundle.json
+            dist/ota-manifest.json
+
+  build-android-apk:
+    name: Android (.apk in andriod/)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+      - run: npm ci
+      - run: npm run mobile:sync
+      - name: Build Signed Release APK
+        run: |
+          VER=$(node -p "require('./package.json').version")
+          cd andriod
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+          APK_SRC=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          cp "$APK_SRC" "TG-KID-${VER}.apk"
+          ls -lh "TG-KID-${VER}.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: andriod-apk
+          path: andriod/TG-KID-*.apk
+
+  build-ios-ipa:
+    name: iOS (.ipa in ios/)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm ci
+      - run: npm run mobile:sync
+      - name: Install CocoaPods & Build Unsigned Sideloadable .ipa
+        run: |
+          VER=$(node -p "require('./package.json').version")
+          cd ios/App
+          pod install
+          xcodebuild \
+            -workspace App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES \
+            clean build
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app Payload/App.app
+          zip -qry "../TG-KID-${VER}.ipa" Payload
+          ls -lh "../TG-KID-${VER}.ipa"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-ipa
+          path: ios/TG-KID-*.ipa
+
+  publish-unified-release:
+    name: Publish Unified Release (Auto-Update Desktop + Android + iOS)
+    needs: [ build-windows-and-ota, build-android-apk, build-ios-ipa ]
+    if: github.event_name == 'push' || inputs.publish_release != false
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: Determine Release Tag
+        id: meta
+        run: |
+          VER=$(node -p "require('./package.json').version")
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF#refs/tags/}"
+          else
+            TAG="v${VER}"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: TG-KID ${{ steps.meta.outputs.tag }}
+          generate_release_notes: true
+          files: |
+            release-assets/*.exe
+            release-assets/*.apk
+            release-assets/*.ipa
+            release-assets/ota-bundle.json
+            release-assets/ota-manifest.json

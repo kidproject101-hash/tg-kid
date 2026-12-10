@@ -1,0 +1,17 @@
+{
+  "appId": "com.tgkid.app",
+  "appName": "TG-KID",
+  "webDir": "mobile/www",
+  "server": {
+    "androidScheme": "https",
+    "cleartext": true
+  },
+  "android": {
+    "path": "andriod",
+    "allowMixedContent": true
+  },
+  "ios": {
+    "path": "ios",
+    "contentInset": "never"
+  }
+}

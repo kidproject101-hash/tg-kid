@@ -1,0 +1,14 @@
+node_modules/
+dist/
+config.json
+mobile/www/
+andriod/.gradle/
+andriod/build/
+andriod/app/build/
+andriod/local.properties
+ios/App/Pods/
+ios/App/build/
+ios/App/Payload/
+andriod/app/src/main/assets/public/
+ios/App/App/public/
+

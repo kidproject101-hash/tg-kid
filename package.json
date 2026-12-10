@@ -1,0 +1,67 @@
+{
+  "name": "tg-kid",
+  "productName": "TG-KID",
+  "version": "1.0.0",
+  "description": "TG-KID - Telegram desktop client to log in and read chats",
+  "main": "main.js",
+  "author": "TG-KID",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "mobile:sync": "node scripts/build-mobile-web.js",
+    "dist": "electron-builder --win --x64 && node scripts/build-mobile-web.js"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4",
+    "telegram": "^2.26.16"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^6.2.4",
+    "@capacitor/cli": "^6.2.4",
+    "@capacitor/core": "^6.2.4",
+    "@capacitor/ios": "^6.2.4",
+    "assert": "^2.1.0",
+    "buffer": "^6.0.3",
+    "crypto-browserify": "^3.12.1",
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8",
+    "esbuild": "^0.28.2",
+    "events": "^3.3.0",
+    "os-browserify": "^0.3.0",
+    "process": "^0.11.10",
+    "stream-browserify": "^3.0.0",
+    "util": "^0.12.5"
+  },
+  "build": {
+    "appId": "com.tgkid.app",
+    "productName": "TG-KID",
+    "npmRebuild": false,
+    "buildDependenciesFromSource": false,
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "config.json",
+      "renderer/**/*",
+      "src/logo/logo.ico",
+      "package.json"
+    ],
+    "win": {
+      "icon": "src/logo/logo.ico",
+      "signAndEditExecutable": false,
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  },
+  "allowScripts": {
+    "electron@33.4.11": true
+  }
+}

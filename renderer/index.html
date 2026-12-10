@@ -1,0 +1,1017 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' http: https: ws: wss: data: blob:; style-src 'self' 'unsafe-inline' https://fontawesome.chhundymey15.workers.dev https:; font-src 'self' https://fontawesome.chhundymey15.workers.dev https: data:; script-src 'self' blob:; img-src 'self' data: blob: https: http:; media-src 'self' data: blob: https: http:; connect-src 'self' https: http: ws: wss:" />
+  <title>TG-KID</title>
+  <link rel="stylesheet" href="https://fontawesome.chhundymey15.workers.dev/css/all.css" />
+  <link rel="stylesheet" href="https://fontawesome.chhundymey15.workers.dev/css/sharp-solid.css" />
+  <link rel="stylesheet" href="https://fontawesome.chhundymey15.workers.dev/css/sharp-regular.css" />
+  <link rel="stylesheet" href="https://fontawesome.chhundymey15.workers.dev/css/sharp-light.css" />
+  <link rel="stylesheet" href="https://fontawesome.chhundymey15.workers.dev/css/sharp-thin.css" />
+  <link rel="stylesheet" href="https://fontawesome.chhundymey15.workers.dev/css/sharp-duotone-solid.css" />
+  <link rel="stylesheet" href="https://fontawesome.chhundymey15.workers.dev/css/sharp-duotone-regular.css" />
+  <link rel="stylesheet" href="https://fontawesome.chhundymey15.workers.dev/css/sharp-duotone-light.css" />
+  <link rel="stylesheet" href="https://fontawesome.chhundymey15.workers.dev/css/sharp-duotone-thin.css" />
+  <link rel="stylesheet" href="https://fontawesome.chhundymey15.workers.dev/css/duotone-regular.css" />
+  <link rel="stylesheet" href="https://fontawesome.chhundymey15.workers.dev/css/duotone-light.css" />
+  <link rel="stylesheet" href="https://fontawesome.chhundymey15.workers.dev/css/duotone-thin.css" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="dark" data-accent="matcha" data-bubbles="tail" data-density="cozy" data-wallpaper="dots">
+  <!-- FRAMELESS 36PX CUSTOM TITLEBAR -->
+  <header id="titlebar">
+    <div class="tb-left">
+      <span class="tb-emblem" aria-hidden="true">
+        <svg viewBox="0 0 28 28" width="20" height="20" fill="none">
+          <rect x="2" y="2" width="24" height="24" rx="8" fill="url(#tgk-grad)"/>
+          <path d="M20.2 9.2L7.7 14.1c-.8.3-.8 1.4.1 1.7l3.1 1.1 1.2 3.7c.2.7 1.1.8 1.5.2l1.8-2.3 3.2 2.4c.6.4 1.5.1 1.6-.6l1.7-9.7c.2-.9-.7-1.7-1.7-1.4z" fill="#fff"/>
+          <defs>
+            <linearGradient id="tgk-grad" x1="2" y1="2" x2="26" y2="26" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#34d399"/>
+              <stop offset="1" stop-color="#0f766e"/>
+            </linearGradient>
+          </defs>
+        </svg>
+      </span>
+      <span class="tb-title">TG-KID</span>
+      <span id="tb-mode-pill" class="tb-mode-pill">Velvet Dusk</span>
+    </div>
+    <div class="tb-controls">
+      <div id="tb-swatches" class="tb-swatches" title="Switch pastel accent">
+        <button type="button" class="tb-swatch" data-accent="sakura" title="Sakura Blossom" aria-label="Sakura Blossom accent"></button>
+        <button type="button" class="tb-swatch" data-accent="periwinkle" title="Periwinkle Sky" aria-label="Periwinkle Sky accent"></button>
+        <button type="button" class="tb-swatch active" data-accent="matcha" title="Matcha Mint" aria-label="Matcha Mint accent"></button>
+        <button type="button" class="tb-swatch" data-accent="lavender" title="Lavender Mist" aria-label="Lavender Mist accent"></button>
+      </div>
+      <button id="tb-theme-btn" type="button" class="tb-icon-btn" title="Switch Soft Cloud / Velvet Dusk theme">
+        <i id="tb-theme-ico" class="fa-sharp-duotone fa-light fa-sun"></i>
+      </button>
+      <div class="tb-win-btns">
+        <button id="win-min" type="button" class="tb-win-btn" title="Minimize" aria-label="Minimize">
+          <i class="fa-sharp-duotone fa-light fa-minus"></i>
+        </button>
+        <button id="win-max" type="button" class="tb-win-btn" title="Maximize" aria-label="Maximize">
+          <i id="win-max-ico" class="fa-sharp-duotone fa-light fa-square"></i>
+        </button>
+        <button id="win-close" type="button" class="tb-win-btn close" title="Close" aria-label="Close">
+          <i class="fa-sharp-duotone fa-light fa-xmark"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+  <!-- LOGIN / ADD ACCOUNT SCREEN -->
+  <div id="login" class="screen hidden">
+    <div class="card">
+      <button id="login-cancel" type="button" class="back-pill hidden">
+        <i class="fa-sharp-duotone fa-light fa-arrow-left"></i> Back to chats
+      </button>
+      <div class="logo">
+        <i class="fa-sharp-duotone fa-light fa-paper-plane"></i>
+      </div>
+      <h1 id="login-title">TG-KID</h1>
+      <p id="login-sub" class="muted">Log in to Telegram by QR Code</p>
+
+      <!-- QR CODE STEP (DEFAULT - NO API ID / HASH TYPING NEEDED) -->
+      <div id="step-qr">
+        <div id="qr-box">
+          <div id="qr-loading" class="muted small">
+            <i class="fa-sharp-duotone fa-light fa-qrcode fa-fade qr-wait-ico"></i>
+            <div>Generating QR code...</div>
+          </div>
+          <img id="qr-img" class="hidden" alt="Scan with Telegram" />
+        </div>
+        <ol class="qr-steps">
+          <li><i class="fa-sharp-duotone fa-light fa-mobile-screen"></i><span>Open <strong>Telegram</strong> on your phone</span></li>
+          <li><i class="fa-sharp-duotone fa-light fa-sliders"></i><span>Go to <strong>Settings &gt; Devices &gt; Link Desktop Device</strong></span></li>
+          <li><i class="fa-sharp-duotone fa-light fa-qrcode"></i><span>Point your phone at this screen to confirm</span></li>
+        </ol>
+        <button id="qr-retry" type="button" class="ghost full hidden">
+          <i class="fa-sharp-duotone fa-light fa-arrows-rotate"></i> Refresh QR Code
+        </button>
+        <button id="to-phone" type="button" class="text-btn">
+          <i class="fa-sharp-duotone fa-light fa-phone"></i> Or log in with phone number
+        </button>
+      </div>
+
+      <!-- PHONE STEP -->
+      <form id="step-phone" class="hidden">
+        <label><i class="fa-sharp-duotone fa-light fa-phone"></i> Phone number</label>
+        <input id="phone" type="tel" placeholder="+84901234567" required />
+        <button type="submit" class="primary">
+          <i class="fa-sharp-duotone fa-light fa-paper-plane"></i> Send code
+        </button>
+        <button id="to-qr" type="button" class="text-btn">
+          <i class="fa-sharp-duotone fa-light fa-qrcode"></i> Log in by QR Code instead
+        </button>
+      </form>
+
+      <!-- SMS / TELEGRAM CODE STEP -->
+      <form id="step-code" class="hidden">
+        <label><i class="fa-sharp-duotone fa-light fa-key"></i> Login code (sent to Telegram)</label>
+        <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" required />
+        <button type="submit" class="primary">
+          <i class="fa-sharp-duotone fa-light fa-check"></i> Sign in
+        </button>
+        <button id="code-back" type="button" class="text-btn">
+          <i class="fa-sharp-duotone fa-light fa-arrow-left"></i> Back
+        </button>
+      </form>
+
+      <!-- 2FA PASSWORD STEP (USED BY BOTH QR & PHONE LOGIN) -->
+      <form id="step-password" class="hidden">
+        <label><i class="fa-sharp-duotone fa-light fa-lock"></i> Telegram Two-Step Verification (Cloud Password)</label>
+        <div class="pw-wrap">
+          <input id="password" type="password" placeholder="Same 2FA password as your Telegram app" required />
+          <button id="pw-eye" type="button" class="pw-eye" title="Show / hide password">
+            <i id="pw-eye-ico" class="fa-sharp-duotone fa-light fa-eye"></i>
+          </button>
+        </div>
+        <div id="pw-hint" class="muted small hidden" style="margin-top:6px"></div>
+        <button id="pw-submit" type="submit" class="primary">
+          <i class="fa-sharp-duotone fa-light fa-lock"></i> Confirm
+        </button>
+        <button id="pw-back" type="button" class="text-btn">
+          <i class="fa-sharp-duotone fa-light fa-arrow-left"></i> Cancel
+        </button>
+      </form>
+
+      <!-- OPTIONAL ADVANCED API CREDENTIALS (HIDDEN WHEN BUILT-IN CONFIG EXISTS) -->
+      <div class="api-wrap">
+        <button id="api-toggle" type="button" class="api-toggle">
+          <i class="fa-sharp-duotone fa-light fa-sliders"></i> Custom API ID / Hash (optional)
+        </button>
+        <div id="api-panel" class="hidden">
+          <label><i class="fa-sharp-duotone fa-light fa-hashtag"></i> API ID</label>
+          <input id="apiId" type="text" inputmode="numeric" placeholder="Using built-in app ID" />
+          <label><i class="fa-sharp-duotone fa-light fa-key"></i> API Hash</label>
+          <input id="apiHash" type="password" placeholder="Using built-in app Hash" />
+          <div class="api-row">
+            <a href="#" id="get-api" class="link">
+              <i class="fa-sharp-duotone fa-light fa-arrow-up-right-from-square"></i> my.telegram.org
+            </a>
+            <button id="api-apply" type="button" class="ghost small-btn">
+              <i class="fa-sharp-duotone fa-light fa-check"></i> Apply
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div id="login-error" class="error"></div>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div id="main" class="hidden">
+    <!-- MULTI-ACCOUNT VERTICAL RAIL (SUPPORTS UNLIMITED SCROLLABLE ACCOUNTS) -->
+    <nav id="account-rail" aria-label="Accounts">
+      <div id="rail-list"></div>
+      <div id="rail-footer">
+        <button id="vault-quick-btn" type="button" class="rail-btn" title="Deleted &amp; Edited Vault (Ctrl+Shift+V)">
+          <i class="fa-sharp-duotone fa-light fa-clock-rotate-left"></i>
+        </button>
+        <button id="shortcuts-btn" type="button" class="rail-btn" title="Keyboard &amp; Mouse Shortcuts (Ctrl+/)">
+          <i class="fa-sharp-duotone fa-light fa-keyboard"></i>
+        </button>
+        <button id="rail-add" class="rail-btn add" title="Add Telegram account">
+          <i class="fa-sharp-duotone fa-light fa-user-plus"></i>
+        </button>
+        <button id="rail-manage" class="rail-btn" title="Manage all accounts">
+          <i class="fa-sharp-duotone fa-light fa-layer-group"></i>
+          <span id="rail-count" class="rail-count hidden">0</span>
+        </button>
+      </div>
+    </nav>
+
+    <aside id="sidebar">
+      <div id="side-top">
+        <button id="menu-btn" class="icon small-icon" title="Menu">
+          <i class="fa-sharp-duotone fa-light fa-bars"></i>
+        </button>
+        <div class="input-wrap grow side-search-wrap">
+          <i class="fa-sharp-duotone fa-light fa-magnifying-glass input-ico"></i>
+          <input id="search" type="text" placeholder="Search chats or @user" />
+        </div>
+        <button id="stealth-pill" type="button" class="stealth-pill on" title="Toggle Stealth Mode (read receipts)">
+          <i class="fa-sharp-duotone fa-light fa-user-secret"></i>
+          <span>Stealth</span>
+        </button>
+        <button id="stories-refresh-btn" type="button" class="icon small-icon" title="Refresh Stories">
+          <i class="fa-sharp-duotone fa-light fa-circle-play"></i>
+        </button>
+        <button id="settings-quick-btn" type="button" class="icon small-icon" title="Settings (Ctrl+,)">
+          <i class="fa-sharp-duotone fa-light fa-gear"></i>
+        </button>
+      </div>
+      <div id="folder-tabs">
+        <button class="ftab active" data-folder="all"><i class="fa-sharp-duotone fa-light fa-comments"></i><span>All</span></button>
+      </div>
+      <div id="stories-strip" class="hidden">
+        <div class="stories-head">
+          <span class="stories-label"><i class="fa-sharp-duotone fa-light fa-sparkles"></i> Stories</span>
+          <span id="stories-count" class="muted small"></span>
+        </div>
+        <div id="stories-rail"></div>
+      </div>
+      <div id="archived-bar" class="hidden">
+        <button id="archived-back" type="button" class="icon small-icon" title="Back to all chats">
+          <i class="fa-sharp-duotone fa-light fa-arrow-left"></i>
+        </button>
+        <div class="archived-bar-meta grow">
+          <span class="archived-bar-title">Archived chats</span>
+          <span id="archived-bar-count" class="muted small"></span>
+        </div>
+        <button id="archived-add-btn" type="button" class="arch-pick-btn" title="Add a chat to Archived chats">
+          <i class="fa-sharp-duotone fa-light fa-folder-plus"></i>
+          <span>Add chat</span>
+        </button>
+      </div>
+      <ul id="chat-list"></ul>
+    </aside>
+
+    <section id="chat-pane">
+      <div id="empty">
+        <div class="empty-card">
+          <div class="empty-emblem"><i class="fa-sharp-duotone fa-light fa-comments empty-ico"></i></div>
+          <div class="empty-title">Welcome to TG-KID</div>
+          <div class="muted small">Pick a conversation from the left or press Ctrl+K to jump straight in.</div>
+        </div>
+      </div>
+
+      <div id="chat" class="hidden">
+        <header id="chat-header">
+          <button id="chat-back-btn" class="icon" title="Exit chat (Esc / Mouse Back)">
+            <i class="fa-sharp-duotone fa-light fa-arrow-left"></i>
+          </button>
+          <div id="chat-head-peer" class="chat-head-peer grow" title="Click to view profile">
+            <div id="chat-avatar-slot"></div>
+            <div class="grow peer-meta">
+              <div class="title-line">
+                <span id="chat-title"></span>
+                <span id="chat-premium" class="prem-star hidden" title="Telegram Premium user">
+                  <i class="fa-sharp-duotone fa-light fa-star"></i>
+                </span>
+              </div>
+              <div id="chat-sub" class="muted small"></div>
+            </div>
+          </div>
+          <button id="chat-download-btn" class="icon" title="Download chat media">
+            <i class="fa-sharp-duotone fa-light fa-download"></i>
+          </button>
+          <button id="translate-chat-btn" class="icon" title="Auto-translate chat (Telegram Premium)">
+            <i class="fa-sharp-duotone fa-light fa-language"></i>
+          </button>
+          <button id="search-btn" class="icon" title="Search in chat">
+            <i class="fa-sharp-duotone fa-light fa-magnifying-glass"></i>
+          </button>
+          <button id="read-btn" class="icon" title="Mark as read">
+            <i class="fa-sharp-duotone fa-light fa-check-double"></i>
+          </button>
+          <button id="profile-btn" class="icon" title="View profile &amp; details">
+            <i class="fa-sharp-duotone fa-light fa-circle-info"></i>
+          </button>
+        </header>
+
+        <div id="translate-bar" class="hidden">
+          <span class="prem-pill"><i class="fa-sharp-duotone fa-light fa-language"></i> Translate</span>
+          <span class="small muted"><i class="fa-sharp-duotone fa-light fa-arrow-right"></i> Into:</span>
+          <select id="translate-lang">
+            <option value="en">English (en)</option>
+            <option value="vi">Vietnamese (vi)</option>
+            <option value="km">Khmer (km)</option>
+            <option value="th">Thai (th)</option>
+            <option value="zh">Chinese (zh)</option>
+            <option value="ja">Japanese (ja)</option>
+            <option value="ko">Korean (ko)</option>
+            <option value="ru">Russian (ru)</option>
+            <option value="es">Spanish (es)</option>
+            <option value="fr">French (fr)</option>
+            <option value="de">German (de)</option>
+            <option value="id">Indonesian (id)</option>
+          </select>
+          <button id="translate-now" class="ghost small-btn">
+            <i class="fa-sharp-duotone fa-light fa-wand-magic-sparkles"></i> Translate visible
+          </button>
+          <div class="grow"></div>
+          <button id="translate-off" class="icon small-icon" title="Turn off chat translation">
+            <i class="fa-sharp-duotone fa-light fa-xmark"></i>
+          </button>
+        </div>
+
+        <div id="search-bar" class="hidden">
+          <div class="input-wrap grow">
+            <i class="fa-sharp-duotone fa-light fa-magnifying-glass input-ico"></i>
+            <input id="chat-search" type="text" placeholder="Search messages in this chat..." />
+          </div>
+          <button id="search-close" class="icon">
+            <i class="fa-sharp-duotone fa-light fa-xmark"></i>
+          </button>
+        </div>
+
+        <div id="messages-wrap">
+          <div id="messages"></div>
+          <div id="results" class="hidden"></div>
+        </div>
+
+        <div id="banner" class="hidden">
+          <div class="bar"></div>
+          <i id="banner-ico" class="fa-sharp-duotone fa-light fa-reply banner-ico"></i>
+          <div class="grow">
+            <div id="banner-title" class="accent small"></div>
+            <div id="banner-text" class="small muted"></div>
+          </div>
+          <button id="banner-close" class="icon small-icon">
+            <i class="fa-sharp-duotone fa-light fa-xmark"></i>
+          </button>
+        </div>
+
+        <div id="composer">
+          <button id="attach" class="icon" title="Send file / photo">
+            <i class="fa-sharp-duotone fa-light fa-paperclip"></i>
+          </button>
+          <div class="composer-field">
+            <div id="input" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="Write a message..."></div>
+            <button id="emoji-btn" class="icon emoji-trigger" type="button" title="Emoji &amp; Telegram Premium Emoji">
+              <i class="fa-sharp-duotone fa-light fa-face-smile"></i>
+            </button>
+          </div>
+          <button id="send" class="icon send" title="Send (right-click to send silently)">
+            <i class="fa-sharp-duotone fa-light fa-paper-plane"></i>
+          </button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- FLOATING POPUPS -->
+  <div id="menu" class="popup hidden">
+    <div class="me-row">
+      <span id="me-name" class="me-name"></span>
+      <span id="me-premium" class="prem-pill hidden">
+        <i class="fa-sharp-duotone fa-light fa-star"></i> PREMIUM
+      </span>
+    </div>
+    <div id="me-sub" class="muted small menu-sub"></div>
+    <button id="add-acc-btn" class="menu-item">
+      <i class="fa-sharp-duotone fa-light fa-user-plus"></i>
+      <span>Add another account</span>
+    </button>
+    <button id="manage-acc-btn" class="menu-item">
+      <i class="fa-sharp-duotone fa-light fa-layer-group"></i>
+      <span id="manage-acc-label">Manage accounts</span>
+    </button>
+    <button id="premium-btn" class="menu-item">
+      <i class="fa-sharp-duotone fa-light fa-star ico-prem"></i>
+      <span>Telegram Premium features</span>
+    </button>
+    <label class="menu-item">
+      <i class="fa-sharp-duotone fa-light fa-eye"></i>
+      <span class="grow">Send read receipts</span>
+      <input id="receipts" type="checkbox" />
+    </label>
+    <label id="sensitive-row" class="menu-item" title="Enable 18+ / sensitive content in Telegram account settings">
+      <i class="fa-sharp-duotone fa-light fa-shield-exclamation"></i>
+      <span class="grow">Show 18+ / sensitive content</span>
+      <input id="sensitive-toggle" type="checkbox" />
+    </label>
+    <button id="menu-archived-btn" class="menu-item">
+      <i class="fa-sharp-duotone fa-light fa-box-archive"></i>
+      <span>Archived Chats</span>
+    </button>
+    <button id="archive-btn" class="menu-item">
+      <i class="fa-sharp-duotone fa-light fa-clock-rotate-left"></i>
+      <span>Deleted &amp; Edited Log</span>
+    </button>
+    <button id="settings-btn" class="menu-item">
+      <i class="fa-sharp-duotone fa-light fa-gear"></i>
+      <span>All Settings</span>
+    </button>
+    <button id="menu-update-btn" class="menu-item">
+      <i class="fa-sharp-duotone fa-light fa-cloud-arrow-down"></i>
+      <span class="grow">App Updates</span>
+      <span id="menu-update-badge" class="badge">v1.0.0</span>
+    </button>
+    <button id="theme-btn" class="menu-item">
+      <i class="fa-sharp-duotone fa-light fa-circle-half-stroke"></i>
+      <span>Toggle light / dark theme</span>
+    </button>
+    <button id="refresh" class="menu-item">
+      <i class="fa-sharp-duotone fa-light fa-arrows-rotate"></i>
+      <span>Refresh chats</span>
+    </button>
+    <button id="logout" class="menu-item danger">
+      <i class="fa-sharp-duotone fa-light fa-right-from-bracket"></i>
+      <span>Log out this account</span>
+    </button>
+  </div>
+
+  <div id="ctx" class="popup hidden"></div>
+  <div id="chat-ctx" class="popup hidden"></div>
+  <div id="acc-ctx" class="popup hidden"></div>
+  <div id="profile-more" class="popup hidden"></div>
+  <div id="send-ctx" class="popup hidden">
+    <button id="send-silent" class="menu-item">
+      <i class="fa-sharp-duotone fa-light fa-bell-slash"></i>
+      <span>Send without sound</span>
+    </button>
+  </div>
+  <div id="emoji-panel" class="popup hidden">
+    <div id="ep-ribbon"></div>
+    <div class="ep-search-row">
+      <div class="input-wrap grow">
+        <i class="fa-sharp-duotone fa-light fa-magnifying-glass input-ico"></i>
+        <input id="ep-search" type="text" placeholder="Search emoji or Premium packs..." />
+      </div>
+    </div>
+    <div id="ep-body"></div>
+  </div>
+
+  <!-- ACCOUNTS MANAGER MODAL (FOR MANY ACCOUNTS) -->
+  <div id="accounts-modal" class="hidden">
+    <div class="modal-card wide">
+      <div class="acc-modal-head">
+        <div class="modal-title" style="margin:0">
+          <i class="fa-sharp-duotone fa-light fa-layer-group"></i>
+          <span>Accounts (<span id="acc-total">0</span>)</span>
+        </div>
+        <button id="acc-modal-add" class="primary small-primary">
+          <i class="fa-sharp-duotone fa-light fa-user-plus"></i> Add account
+        </button>
+      </div>
+      <div class="muted small acc-hint">
+        Switch accounts in one click. Up to 10 accounts stay live in the background simultaneously to archive deleted messages; you can add unlimited total accounts.
+      </div>
+      <div class="input-wrap modal-input">
+        <i class="fa-sharp-duotone fa-light fa-magnifying-glass input-ico"></i>
+        <input id="acc-search" type="text" placeholder="Search accounts by name, @username, or +phone..." />
+      </div>
+      <div id="acc-manager-list"></div>
+      <button id="acc-modal-close" class="ghost">
+        <i class="fa-sharp-duotone fa-light fa-xmark"></i> Close
+      </button>
+    </div>
+  </div>
+
+  <!-- FORWARD / ARCHIVE PICKER MODAL -->
+  <div id="modal" class="hidden">
+    <div class="modal-card">
+      <div id="modal-title" class="modal-title"><i class="fa-sharp-duotone fa-light fa-share"></i> Forward to...</div>
+      <div class="input-wrap modal-input">
+        <i class="fa-sharp-duotone fa-light fa-magnifying-glass input-ico"></i>
+        <input id="modal-search" type="text" placeholder="Search chats..." />
+      </div>
+      <ul id="modal-list"></ul>
+      <button id="modal-close" class="ghost"><i class="fa-sharp-duotone fa-light fa-xmark"></i> Cancel</button>
+    </div>
+  </div>
+
+  <!-- DELETED & EDITED LOG MODAL -->
+  <div id="archive" class="hidden">
+    <div class="modal-card wide">
+      <div class="modal-title"><i class="fa-sharp-duotone fa-light fa-clock-rotate-left"></i> Deleted &amp; Edited Messages</div>
+      <div class="tabs">
+        <button id="tab-deleted" class="tab active">
+          <i class="fa-sharp-duotone fa-light fa-trash-can"></i> Deleted
+        </button>
+        <button id="tab-edited" class="tab">
+          <i class="fa-sharp-duotone fa-light fa-pen"></i> Edited
+        </button>
+      </div>
+      <div class="input-wrap modal-input">
+        <i class="fa-sharp-duotone fa-light fa-magnifying-glass input-ico"></i>
+        <input id="archive-search" type="text" placeholder="Search archive..." />
+      </div>
+      <div id="archive-count" class="muted small"></div>
+      <div id="archive-list"></div>
+      <div class="arch-actions">
+        <button id="archive-export" class="ghost">
+          <i class="fa-sharp-duotone fa-light fa-file-export"></i> Export tab
+        </button>
+        <button id="archive-export-all" class="ghost">
+          <i class="fa-sharp-duotone fa-light fa-floppy-disk"></i> Export all
+        </button>
+        <button id="archive-close" class="ghost">
+          <i class="fa-sharp-duotone fa-light fa-xmark"></i> Close
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TELEGRAM PREMIUM MODAL -->
+  <div id="premium-modal" class="hidden">
+    <div class="modal-card">
+      <div class="prem-hero">
+        <div class="prem-big-star"><i class="fa-sharp-duotone fa-light fa-star"></i></div>
+        <div class="modal-title" style="justify-content:center">Telegram Premium in TG-KID</div>
+        <div id="prem-status" class="small muted"></div>
+      </div>
+      <ul class="prem-list">
+        <li>
+          <i class="fa-sharp-duotone fa-light fa-microphone-lines ico-prem"></i>
+          <div><strong>Voice-to-Text:</strong> Transcribe voice &amp; video messages right inside chat bubbles.</div>
+        </li>
+        <li>
+          <i class="fa-sharp-duotone fa-light fa-language ico-prem"></i>
+          <div><strong>Real-Time Chat Translation:</strong> Auto-translate entire chats or single messages (including deleted archived messages).</div>
+        </li>
+        <li>
+          <i class="fa-sharp-duotone fa-light fa-heart ico-prem"></i>
+          <div><strong>Multi &amp; Premium Reactions:</strong> Add up to 3 reactions per message &amp; use unlocked Premium reactions.</div>
+        </li>
+        <li>
+          <i class="fa-sharp-duotone fa-light fa-cloud-arrow-up ico-prem"></i>
+          <div><strong>4 GB File Uploads:</strong> Send files up to 4 GB (vs 2 GB) with faster parallel workers &amp; 4,096-character captions.</div>
+        </li>
+        <li>
+          <i class="fa-sharp-duotone fa-light fa-thumbtack ico-prem"></i>
+          <div><strong>Up to 10 Pinned Chats:</strong> Right-click any chat to pin/unpin up to 10 chats in All.</div>
+        </li>
+      </ul>
+      <label class="small muted"><i class="fa-sharp-duotone fa-light fa-language"></i> Default translation language</label>
+      <select id="prem-lang" class="full-select">
+        <option value="en">English (en)</option>
+        <option value="vi">Vietnamese (vi)</option>
+        <option value="km">Khmer (km)</option>
+        <option value="th">Thai (th)</option>
+        <option value="zh">Chinese (zh)</option>
+        <option value="ja">Japanese (ja)</option>
+        <option value="ko">Korean (ko)</option>
+        <option value="ru">Russian (ru)</option>
+        <option value="es">Spanish (es)</option>
+        <option value="fr">French (fr)</option>
+        <option value="de">German (de)</option>
+        <option value="id">Indonesian (id)</option>
+      </select>
+      <button id="prem-close" class="primary"><i class="fa-sharp-duotone fa-light fa-check"></i> Done</button>
+    </div>
+  </div>
+
+  <!-- PROFILE / PEER DETAILS MODAL -->
+  <div id="profile-modal" class="hidden">
+    <div class="profile-card" role="dialog" aria-label="Profile details">
+      <div class="profile-topbar">
+        <button id="profile-back" class="icon small-icon hidden" type="button" title="Back to profile">
+          <i class="fa-sharp-duotone fa-light fa-arrow-left"></i>
+        </button>
+        <span id="profile-sub-title" class="profile-sub-title hidden"></span>
+        <div class="grow"></div>
+        <button id="profile-close" class="icon small-icon" type="button" title="Close">
+          <i class="fa-sharp-duotone fa-light fa-xmark"></i>
+        </button>
+      </div>
+      <div id="profile-body" class="profile-scroll"></div>
+      <div id="profile-subview" class="profile-scroll hidden"></div>
+    </div>
+  </div>
+
+  <!-- STORY VIEWER MODAL (VIEW & REACT) -->
+  <div id="story-viewer" class="hidden" role="dialog" aria-label="Story viewer">
+    <div class="sv-shell">
+      <div id="sv-progress" class="sv-progress"></div>
+      <div class="sv-header">
+        <div id="sv-avatar-slot"></div>
+        <div class="sv-peer-meta grow">
+          <div class="sv-peer-name-row">
+            <span id="sv-title"></span>
+            <span id="sv-prem" class="prem-star hidden"><i class="fa-sharp-duotone fa-light fa-star"></i></span>
+          </div>
+          <div id="sv-sub" class="muted small"></div>
+        </div>
+        <button id="sv-mark-seen" type="button" class="sv-stealth-btn hidden" title="Mark story as seen on Telegram">
+          <i class="fa-sharp-duotone fa-light fa-user-secret"></i>
+          <span>Stealth &middot; Mark seen</span>
+        </button>
+        <button id="sv-close" type="button" class="icon small-icon sv-close-btn" title="Close story (Esc)">
+          <i class="fa-sharp-duotone fa-light fa-xmark"></i>
+        </button>
+      </div>
+      <div class="sv-stage-wrap">
+        <button id="sv-prev" type="button" class="sv-nav sv-prev" title="Previous story">
+          <i class="fa-sharp-duotone fa-light fa-chevron-left"></i>
+        </button>
+        <div id="sv-stage" class="sv-stage"></div>
+        <button id="sv-next" type="button" class="sv-nav sv-next" title="Next story">
+          <i class="fa-sharp-duotone fa-light fa-chevron-right"></i>
+        </button>
+      </div>
+      <div id="sv-caption" class="sv-caption hidden"></div>
+      <div class="sv-meta-row">
+        <div id="sv-meta" class="sv-meta muted small grow"></div>
+        <button id="sv-viewers-btn" type="button" class="sv-viewers-btn hidden" title="See who viewed your story (V)">
+          <span id="sv-viewers-avs" class="sv-mini-avs"></span>
+          <i class="fa-sharp-duotone fa-light fa-eye"></i>
+          <span id="sv-viewers-label">Viewers</span>
+        </button>
+      </div>
+      <div id="sv-react-bar" class="sv-react-bar"></div>
+      <div id="sv-viewers-panel" class="sv-viewers-panel hidden" role="region" aria-label="Story viewers">
+        <div class="sv-v-head">
+          <div class="sv-v-title-wrap">
+            <div class="sv-v-title"><i class="fa-sharp-duotone fa-light fa-eye"></i> <span>Story Viewers</span></div>
+            <div id="sv-v-summary" class="sv-v-summary muted small"></div>
+          </div>
+          <button id="sv-v-refresh" type="button" class="icon small-icon" title="Refresh viewers">
+            <i class="fa-sharp-duotone fa-light fa-rotate"></i>
+          </button>
+          <button id="sv-v-close" type="button" class="icon small-icon" title="Close viewers">
+            <i class="fa-sharp-duotone fa-light fa-xmark"></i>
+          </button>
+        </div>
+        <div class="sv-v-controls">
+          <div class="input-wrap grow">
+            <i class="fa-sharp-duotone fa-light fa-magnifying-glass input-ico"></i>
+            <input id="sv-v-search" type="search" placeholder="Search viewers..." />
+          </div>
+        </div>
+        <div id="sv-v-filters" class="sv-v-filters">
+          <button type="button" class="sv-v-chip active" data-filter="reactions">Reactions first</button>
+          <button type="button" class="sv-v-chip" data-filter="all">All</button>
+          <button type="button" class="sv-v-chip" data-filter="contacts">Contacts</button>
+          <button type="button" class="sv-v-chip" data-filter="forwards">Forwards</button>
+        </div>
+        <div id="sv-v-list" class="sv-v-list"></div>
+        <button id="sv-v-more" type="button" class="sv-v-more hidden">Load more viewers</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SHORTCUTS MODAL -->
+  <div id="shortcuts-modal" class="hidden">
+    <div class="modal-card wide">
+      <div class="modal-title"><i class="fa-sharp-duotone fa-light fa-keyboard"></i> Keyboard &amp; Mouse Shortcuts</div>
+      <div class="sc-grid">
+        <div class="sc-group">
+          <div class="sc-heading">Mouse Shortcuts</div>
+          <div class="sc-row"><span>Double-click message</span><kbd>Quick Reply</kbd></div>
+          <div class="sc-row"><span>Middle-click chat</span><kbd>Archive / Unarchive</kbd></div>
+          <div class="sc-row"><span>Right-click Send</span><kbd>Send Silently</kbd></div>
+          <div class="sc-row"><span>Mouse Back / Forward</span><kbd>Exit Chat / Story</kbd></div>
+          <div class="sc-row"><span>Story Left / Right tap</span><kbd>Prev / Next Story</kbd></div>
+        </div>
+        <div class="sc-group">
+          <div class="sc-heading">Keyboard Shortcuts</div>
+          <div class="sc-row"><span>Exit active chat</span><kbd>Esc</kbd></div>
+          <div class="sc-row"><span>Global chat search</span><kbd>Ctrl + K</kbd></div>
+          <div class="sc-row"><span>Search in open chat</span><kbd>Ctrl + F</kbd></div>
+          <div class="sc-row"><span>Prev / Next chat</span><kbd>Alt + &uarr; / &darr;</kbd></div>
+          <div class="sc-row"><span>Switch account folders</span><kbd>Ctrl + 1..9</kbd></div>
+          <div class="sc-row"><span>Archived chats folder</span><kbd>Ctrl + Shift + A</kbd></div>
+          <div class="sc-row"><span>Deleted &amp; Edited Log</span><kbd>Ctrl + Shift + V</kbd></div>
+          <div class="sc-row"><span>Toggle Stealth Mode</span><kbd>Ctrl + Shift + S</kbd></div>
+          <div class="sc-row"><span>Edit last sent message</span><kbd>&uarr; (empty box)</kbd></div>
+          <div class="sc-row"><span>Send silently</span><kbd>Ctrl + Enter</kbd></div>
+          <div class="sc-row"><span>Quick-react in Story</span><kbd>1 .. 8</kbd></div>
+          <div class="sc-row"><span>Story Viewers</span><kbd>V (in Story)</kbd></div>
+        </div>
+      </div>
+      <button id="shortcuts-close" type="button" class="primary"><i class="fa-sharp-duotone fa-light fa-check"></i> Got it</button>
+    </div>
+  </div>
+
+  <!-- ALL SETTINGS MODAL -->
+  <div id="settings-modal" class="hidden" role="dialog" aria-label="Settings">
+    <div class="modal-card wide set-card">
+      <div class="set-topbar">
+        <div class="modal-title" style="margin:0"><i class="fa-sharp-duotone fa-light fa-gear"></i> Settings</div>
+        <div class="input-wrap grow">
+          <i class="fa-sharp-duotone fa-light fa-magnifying-glass input-ico"></i>
+          <input id="settings-search" type="text" placeholder="Search settings..." />
+        </div>
+        <button id="settings-close" type="button" class="icon small-icon" title="Close (Esc)">
+          <i class="fa-sharp-duotone fa-light fa-xmark"></i>
+        </button>
+      </div>
+      <div class="set-body">
+        <aside id="settings-nav" class="set-nav" aria-label="Settings categories">
+          <button type="button" class="set-nav-btn active" data-cat="all"><i class="fa-sharp-duotone fa-light fa-grid-2"></i><span>All Settings</span></button>
+          <button type="button" class="set-nav-btn" data-cat="appearance"><i class="fa-sharp-duotone fa-light fa-palette"></i><span>Appearance</span></button>
+          <button type="button" class="set-nav-btn" data-cat="account"><i class="fa-sharp-duotone fa-light fa-circle-user"></i><span>My Account</span></button>
+          <button type="button" class="set-nav-btn" data-cat="notifications"><i class="fa-sharp-duotone fa-light fa-bell"></i><span>Notifications</span></button>
+          <button type="button" class="set-nav-btn" data-cat="privacy"><i class="fa-sharp-duotone fa-light fa-lock"></i><span>Privacy</span></button>
+          <button type="button" class="set-nav-btn" data-cat="media"><i class="fa-sharp-duotone fa-light fa-film"></i><span>Media &amp; Stickers</span></button>
+          <button type="button" class="set-nav-btn" data-cat="advanced"><i class="fa-sharp-duotone fa-light fa-sliders"></i><span>Folders &amp; Vault</span></button>
+          <button type="button" class="set-nav-btn" data-cat="updates"><i class="fa-sharp-duotone fa-light fa-cloud-arrow-down"></i><span>App Updates</span></button>
+        </aside>
+        <div id="settings-scroll" class="set-scroll">
+        <div class="set-profile-card">
+          <div id="set-avatar-slot"></div>
+          <div class="set-profile-meta grow">
+            <div id="set-me-name" class="set-me-name"></div>
+            <div id="set-me-sub" class="muted small"></div>
+          </div>
+          <button id="set-open-qr" type="button" class="icon" title="View my profile &amp; QR code">
+            <i class="fa-sharp-duotone fa-light fa-qrcode"></i>
+          </button>
+        </div>
+
+        <div class="set-group" data-cat="account" data-search="my account profile name bio username">
+          <div class="set-group-title"><i class="fa-sharp-duotone fa-light fa-circle-user"></i> My Account</div>
+          <div class="set-account-form">
+            <div class="set-two-col">
+              <div>
+                <label class="small muted">First name</label>
+                <input id="set-first" type="text" placeholder="First name" />
+              </div>
+              <div>
+                <label class="small muted">Last name</label>
+                <input id="set-last" type="text" placeholder="Last name" />
+              </div>
+            </div>
+            <label class="small muted">Bio</label>
+            <input id="set-about" type="text" maxlength="70" placeholder="Add a few words about yourself..." />
+            <div class="set-row-actions">
+              <button id="set-save-profile" type="button" class="primary small-primary">
+                <i class="fa-sharp-duotone fa-light fa-check"></i> Save profile
+              </button>
+              <button id="set-manage-accounts" type="button" class="ghost small-btn">
+                <i class="fa-sharp-duotone fa-light fa-layer-group"></i> Manage accounts
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="set-group" data-cat="notifications" data-search="notifications sounds desktop alert">
+          <div class="set-group-title"><i class="fa-sharp-duotone fa-light fa-bell"></i> Notifications and Sounds</div>
+          <label class="set-row">
+            <div class="set-row-text"><span>Desktop notifications</span><span class="muted small">Show OS alerts when messages arrive in background</span></div>
+            <input id="set-notifs" type="checkbox" />
+          </label>
+          <label class="set-row">
+            <div class="set-row-text"><span>Notification sound</span><span class="muted small">Play a subtle chime for incoming messages</span></div>
+            <input id="set-notif-sound" type="checkbox" />
+          </label>
+        </div>
+
+        <div class="set-group" data-cat="privacy" data-search="privacy security stealth read receipts 18+ sensitive content archived keep mute">
+          <div class="set-group-title"><i class="fa-sharp-duotone fa-light fa-lock"></i> Privacy and Security</div>
+          <label class="set-row">
+            <div class="set-row-text"><span>Send read receipts</span><span class="muted small">Turn off for Stealth Mode across chats &amp; stories</span></div>
+            <input id="set-receipts" type="checkbox" />
+          </label>
+          <label class="set-row">
+            <div class="set-row-text"><span>Show 18+ / sensitive content</span><span class="muted small">Disable Telegram sensitive media filtering on this account</span></div>
+            <input id="set-sensitive" type="checkbox" />
+          </label>
+          <label class="set-row">
+            <div class="set-row-text"><span>Keep chats archived</span><span class="muted small">Unmuted archived chats stay tucked in Archived Chats on new messages</span></div>
+            <input id="set-keep-archived" type="checkbox" />
+          </label>
+          <label class="set-row">
+            <div class="set-row-text"><span>Archive &amp; mute non-contacts</span><span class="muted small">Automatically archive &amp; mute new chats from people not in your contacts</span></div>
+            <input id="set-archive-noncontacts" type="checkbox" />
+          </label>
+        </div>
+
+        <div id="set-group-appearance" class="set-group" data-cat="appearance" data-search="appearance theme dark light soft cloud velvet dusk accent sakura periwinkle matcha lavender bubble shape density wallpaper compact sidebar scale zoom language translation">
+          <div class="set-group-title"><i class="fa-sharp-duotone fa-light fa-palette"></i> Appearance, Theme &amp; Language</div>
+          <div class="set-row">
+            <div class="set-row-text"><span>Theme</span><span class="muted small">Soft Cloud (Light) or Velvet Dusk (Dark)</span></div>
+            <button id="set-theme-toggle" type="button" class="ghost small-btn"></button>
+          </div>
+          <div class="set-row">
+            <div class="set-row-text"><span>Pastel Accent Preset</span><span class="muted small">Applies softly to active rows, bubbles &amp; buttons</span></div>
+            <div id="set-accent-pills" class="set-accent-pills">
+              <button type="button" class="accent-pill" data-accent="sakura"><span class="swatch"></span>Sakura</button>
+              <button type="button" class="accent-pill" data-accent="periwinkle"><span class="swatch"></span>Periwinkle</button>
+              <button type="button" class="accent-pill active" data-accent="matcha"><span class="swatch"></span>Matcha</button>
+              <button type="button" class="accent-pill" data-accent="lavender"><span class="swatch"></span>Lavender</button>
+            </div>
+          </div>
+          <div class="set-row">
+            <div class="set-row-text"><span>Bubble shape</span><span class="muted small">Soft asymmetric tail or uniform clean cards</span></div>
+            <select id="set-bubble-shape" class="set-select">
+              <option value="tail">Soft Tail (Asymmetric)</option>
+              <option value="card">Clean Card (Rounded)</option>
+            </select>
+          </div>
+          <div class="set-row">
+            <div class="set-row-text"><span>Message density</span><span class="muted small">Adjust bubble padding and spacing</span></div>
+            <select id="set-density" class="set-select">
+              <option value="cozy">Cozy</option>
+              <option value="compact">Compact</option>
+            </select>
+          </div>
+          <div class="set-row">
+            <div class="set-row-text"><span>Chat wallpaper pattern</span><span class="muted small">Subtle texture behind conversation bubbles</span></div>
+            <select id="set-wallpaper" class="set-select">
+              <option value="dots">Soft Dots</option>
+              <option value="clouds">Pastel Clouds</option>
+              <option value="minimal">Minimal</option>
+            </select>
+          </div>
+          <label class="set-row">
+            <div class="set-row-text"><span>Compact sidebar</span><span class="muted small">Narrower 292px chat list for wider message space</span></div>
+            <input id="set-compact-sidebar" type="checkbox" />
+          </label>
+          <div class="set-row">
+            <div class="set-row-text"><span>Default interface scale</span><span id="set-scale-val" class="accent small">100%</span></div>
+            <input id="set-scale" type="range" min="85" max="125" step="5" value="100" class="set-slider" />
+          </div>
+          <div class="set-row">
+            <div class="set-row-text"><span>Translation language</span><span class="muted small">Target language for inline &amp; auto-translate</span></div>
+            <select id="set-lang" class="set-select">
+              <option value="en">English (en)</option>
+              <option value="vi">Vietnamese (vi)</option>
+              <option value="km">Khmer (km)</option>
+              <option value="th">Thai (th)</option>
+              <option value="zh">Chinese (zh)</option>
+              <option value="ja">Japanese (ja)</option>
+              <option value="ko">Korean (ko)</option>
+              <option value="ru">Russian (ru)</option>
+              <option value="es">Spanish (es)</option>
+              <option value="fr">French (fr)</option>
+              <option value="de">German (de)</option>
+              <option value="id">Indonesian (id)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="set-group" data-cat="media" data-search="battery animations stream video photo gif sticker autoplay">
+          <div class="set-group-title"><i class="fa-sharp-duotone fa-light fa-film"></i> Media Streaming, Stickers &amp; Animations</div>
+          <label class="set-row">
+            <div class="set-row-text"><span>Stream videos &amp; photos inline</span><span class="muted small">Use fast HTTP Range streaming for large videos</span></div>
+            <input id="set-stream-videos" type="checkbox" />
+          </label>
+          <label class="set-row">
+            <div class="set-row-text"><span>Autoplay GIFs</span><span class="muted small">Automatically loop GIF animations in chats</span></div>
+            <input id="set-autoplay-gifs" type="checkbox" />
+          </label>
+          <label class="set-row">
+            <div class="set-row-text"><span>Autoplay video stickers</span><span class="muted small">Animate WebM stickers inline in chat</span></div>
+            <input id="set-autoplay-stickers" type="checkbox" />
+          </label>
+          <label class="set-row">
+            <div class="set-row-text"><span>Reduce animations</span><span class="muted small">Minimize modal &amp; transition motion</span></div>
+            <input id="set-reduce-motion" type="checkbox" />
+          </label>
+        </div>
+
+        <div class="set-group" data-cat="advanced" data-search="folders vault archived chats premium shortcuts advanced cache export">
+          <div class="set-group-title"><i class="fa-sharp-duotone fa-light fa-sliders"></i> Folders, Premium &amp; Advanced</div>
+          <div class="set-pill-grid">
+            <button id="set-open-archived" type="button" class="set-action-chip"><i class="fa-sharp-duotone fa-light fa-box-archive"></i><span>Archived Chats</span></button>
+            <button id="set-open-vault" type="button" class="set-action-chip"><i class="fa-sharp-duotone fa-light fa-clock-rotate-left"></i><span>Deleted &amp; Edited</span></button>
+            <button id="set-open-premium" type="button" class="set-action-chip"><i class="fa-sharp-duotone fa-light fa-star ico-prem"></i><span>Telegram Premium</span></button>
+            <button id="set-open-shortcuts" type="button" class="set-action-chip"><i class="fa-sharp-duotone fa-light fa-keyboard"></i><span>Shortcuts</span></button>
+            <button id="set-clear-cache" type="button" class="set-action-chip"><i class="fa-sharp-duotone fa-light fa-broom"></i><span>Clear Media Cache</span></button>
+            <button id="set-export-all" type="button" class="set-action-chip"><i class="fa-sharp-duotone fa-light fa-floppy-disk"></i><span>Export All Vault</span></button>
+          </div>
+        </div>
+
+        <div id="set-group-updates" class="set-group" data-cat="updates" data-search="update version upgrade install release github exe without uninstall">
+          <div class="set-group-title"><i class="fa-sharp-duotone fa-light fa-cloud-arrow-down"></i> App Updates (In-Place Upgrade)</div>
+          <div class="upd-summary-row">
+            <div>
+              <div class="upd-ver-line">
+                <span id="upd-current-ver" class="upd-ver-pill">v1.0.0</span>
+                <span id="upd-install-mode" class="badge">Installed</span>
+              </div>
+              <div class="muted small" style="margin-top:4px">Future updates upgrade in place without uninstalling or removing your accounts &amp; vault.</div>
+            </div>
+          </div>
+          <label class="set-row">
+            <div class="set-row-text"><span>Auto-check updates on startup</span><span class="muted small">Check your configured update URL when TG-KID opens</span></div>
+            <input id="set-auto-updates" type="checkbox" />
+          </label>
+          <div class="upd-feed-wrap">
+            <label class="small muted">Update URL (GitHub repo, Releases API, latest.yml, or update.json)</label>
+            <div class="upd-feed-row">
+              <input id="set-update-url" type="url" placeholder="https://github.com/user/repo or https://.../update.json" />
+              <button id="upd-check-btn" type="button" class="primary small-primary">
+                <i class="fa-sharp-duotone fa-light fa-magnifying-glass"></i> Check
+              </button>
+            </div>
+          </div>
+          <div id="upd-status-box" class="upd-status-box muted small">Ready to check for updates or apply a local .exe update file.</div>
+          <div id="upd-progress-wrap" class="dl-progress-wrap hidden">
+            <div class="dl-bar-track"><div id="upd-bar" class="dl-bar-fill"></div></div>
+            <div id="upd-progress-text" class="muted small"></div>
+          </div>
+          <div class="set-row-actions">
+            <button id="upd-download-btn" type="button" class="primary small-primary hidden">
+              <i class="fa-sharp-duotone fa-light fa-download"></i> Download Update
+            </button>
+            <button id="upd-install-btn" type="button" class="primary small-primary hidden">
+              <i class="fa-sharp-duotone fa-light fa-rotate"></i> Install &amp; Restart
+            </button>
+            <button id="upd-pick-file-btn" type="button" class="ghost small-btn">
+              <i class="fa-sharp-duotone fa-light fa-file-arrow-up"></i> Install Local Update (.exe)...
+            </button>
+          </div>
+
+          <div id="msync-desktop-card" class="msync-card">
+            <div class="msync-title"><i class="fa-sharp-duotone fa-light fa-mobile-screen-button"></i> Mobile Auto-Update &amp; Sync Host (Android .apk / iOS .ipa)</div>
+            <label class="set-row">
+              <div class="set-row-text">
+                <span>Enable Mobile Sync &amp; Live OTA Server</span>
+                <span class="muted small">Updating this Desktop app automatically pushes the new UI &amp; features to your Android &amp; iOS apps</span>
+              </div>
+              <input id="msync-enable" type="checkbox" />
+            </label>
+            <div id="msync-details" class="msync-details hidden">
+              <img id="msync-qr" class="msync-qr hidden" alt="Mobile pairing QR" />
+              <div class="msync-fields grow">
+                <div class="small muted">Desktop Sync &amp; OTA URL</div>
+                <div class="upd-feed-row">
+                  <input id="msync-url" type="text" readonly />
+                  <button id="msync-copy-url" type="button" class="ghost small-btn">Copy</button>
+                </div>
+                <div class="small muted" style="margin-top:6px">Pairing Token</div>
+                <div class="upd-feed-row">
+                  <input id="msync-token" type="text" readonly />
+                  <button id="msync-rotate" type="button" class="ghost small-btn">Rotate</button>
+                </div>
+                <div id="msync-meta" class="muted small" style="margin-top:6px"></div>
+              </div>
+            </div>
+          </div>
+
+          <div id="mobile-pair-card" class="msync-card hidden">
+            <div class="msync-title"><i class="fa-sharp-duotone fa-light fa-link"></i> Connect to Desktop Sync / OTA Live Update</div>
+            <div class="muted small" style="margin-bottom:6px">Pair with Desktop TG-KID for instant live sync &amp; automatic OTA updates, or leave empty to run Standalone on this phone.</div>
+            <div class="upd-feed-wrap">
+              <label class="small muted">Desktop Host URL (from Desktop Settings &gt; App Updates)</label>
+              <input id="mpair-url" type="url" placeholder="http://192.168.1.x:47820" />
+              <label class="small muted">Pairing Token (optional for OTA-only)</label>
+              <input id="mpair-token" type="text" placeholder="Paste Desktop pairing token" />
+            </div>
+            <div id="mpair-status" class="muted small" style="margin-top:6px"></div>
+            <div class="set-row-actions">
+              <button id="mpair-save" type="button" class="primary small-primary">
+                <i class="fa-sharp-duotone fa-light fa-plug"></i> Connect / Sync OTA
+              </button>
+              <button id="mpair-standalone" type="button" class="ghost small-btn">
+                <i class="fa-sharp-duotone fa-light fa-mobile-screen"></i> Use Standalone Phone Mode
+              </button>
+            </div>
+          </div>
+        </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BATCH CHAT MEDIA DOWNLOADER MODAL -->
+  <div id="download-modal" class="hidden">
+    <div class="modal-card">
+      <div class="modal-title"><i class="fa-sharp-duotone fa-light fa-download"></i> Download Chat Media</div>
+      <div id="dl-chat-name" class="muted small" style="margin-bottom:8px"></div>
+      <label class="small muted"><i class="fa-sharp-duotone fa-light fa-photo-film"></i> Media type</label>
+      <select id="dl-kind" class="full-select">
+        <option value="all">All media (photos, videos, files, voice)</option>
+        <option value="photoVideo">Photos &amp; Videos</option>
+        <option value="photos">Photos only</option>
+        <option value="videos">Videos only</option>
+        <option value="files">Files / Documents</option>
+        <option value="voice">Voice messages</option>
+        <option value="music">Audio / Music</option>
+      </select>
+      <label class="small muted"><i class="fa-sharp-duotone fa-light fa-layer-group"></i> Recent messages to scan</label>
+      <select id="dl-limit" class="full-select">
+        <option value="50">Last 50</option>
+        <option value="100" selected>Last 100</option>
+        <option value="250">Last 250</option>
+        <option value="500">Last 500</option>
+      </select>
+      <div id="dl-progress-wrap" class="dl-progress-wrap hidden">
+        <div class="dl-bar-track"><div id="dl-bar" class="dl-bar-fill"></div></div>
+        <div id="dl-status" class="muted small"></div>
+      </div>
+      <div class="arch-actions" style="margin-top:14px">
+        <button id="dl-start" type="button" class="primary small-primary grow">
+          <i class="fa-sharp-duotone fa-light fa-folder-arrow-down"></i> Choose folder &amp; download
+        </button>
+        <button id="dl-cancel" type="button" class="ghost hidden">
+          <i class="fa-sharp-duotone fa-light fa-stop"></i> Stop
+        </button>
+        <button id="dl-close" type="button" class="ghost">
+          <i class="fa-sharp-duotone fa-light fa-xmark"></i> Close
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="lightbox" class="hidden">
+    <div class="lightbox-actions">
+      <button id="lightbox-download" class="icon lightbox-close" type="button" title="Save photo">
+        <i class="fa-sharp-duotone fa-light fa-download"></i>
+      </button>
+      <button id="lightbox-close" class="icon lightbox-close" type="button" title="Close preview">
+        <i class="fa-sharp-duotone fa-light fa-xmark"></i>
+      </button>
+    </div>
+    <img id="lightbox-img" alt="" />
+  </div>
+  <div id="toast" class="hidden"></div>
+  <div id="loading" class="screen">
+    <div class="loading-box muted">
+      <i class="fa-sharp-duotone fa-light fa-paper-plane fa-fade"></i>
+      <span id="loading-text">Loading TG-KID...</span>
+    </div>
+  </div>
+  <script src="mobile-bridge.js"></script>
+  <script src="renderer.js"></script>
+</body>
+</html>
