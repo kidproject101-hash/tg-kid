@@ -56,10 +56,16 @@ jobs:
           java-version: '17'
       - run: npm ci
       - run: npm run mobile:sync
+      - run: npx cap sync android
       - name: Build Signed Release APK
         run: |
           VER=$(node -p "require('./package.json').version")
           cd andriod
+          keytool -genkeypair -v -keystore release.keystore -alias tgkid -keyalg RSA -keysize 2048 -validity 10000 -storepass tgkid123 -keypass tgkid123 -dname "CN=TG-KID,O=TG-KID,C=US"
+          export ANDROID_KEYSTORE_PATH="$PWD/release.keystore"
+          export ANDROID_KEYSTORE_PASSWORD="tgkid123"
+          export ANDROID_KEY_ALIAS="tgkid"
+          export ANDROID_KEY_PASSWORD="tgkid123"
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
           APK_SRC=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)

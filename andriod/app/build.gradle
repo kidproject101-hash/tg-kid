@@ -23,8 +23,8 @@ android {
         }
     }
     signingConfigs {
-        releaseCustom {
-            if (System.getenv("ANDROID_KEYSTORE_PATH")) {
+        if (System.getenv("ANDROID_KEYSTORE_PATH")) {
+            releaseCustom {
                 storeFile file(System.getenv("ANDROID_KEYSTORE_PATH"))
                 storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD") ?: ""
                 keyAlias System.getenv("ANDROID_KEY_ALIAS") ?: ""
@@ -35,7 +35,9 @@ android {
     buildTypes {
         release {
             minifyEnabled false
-            signingConfig System.getenv("ANDROID_KEYSTORE_PATH") ? signingConfigs.releaseCustom : signingConfigs.debug
+            if (System.getenv("ANDROID_KEYSTORE_PATH")) {
+                signingConfig signingConfigs.releaseCustom
+            }
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
     }
