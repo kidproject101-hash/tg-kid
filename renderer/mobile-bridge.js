@@ -1,11 +1,11 @@
 // TG-KID Hybrid Mobile Runtime (Android .apk & iOS .ipa)
 // - No-op on Electron Desktop (where preload.js already exposes window.tg)
-// - On Mobile: supports (1) Desktop Sync + Automatic Live OTA UI Updates and (2) Standalone On-Device Telegram WebSocket MTProto
+// - On Mobile: supports (1) Desktop Sync + Automatic Live OTA UI Updates and (2) Full Standalone Telegram WebSocket MTProto
 (function () {
   if (window.tg && !window.__TGKID_FORCE_MOBILE__) return;
 
   const BUILTIN_CREDS = { apiId: 35407289, apiHash: '07f5a24887cfd2056572ea3141afbd68' };
-  const APP_VERSION = window.__TGKID_BUNDLED_VERSION__ || '1.0.0';
+  const APP_VERSION = window.__TGKID_BUNDLED_VERSION__ || '1.0.1';
   const CURRENT_HASH = window.__TGKID_ACTIVE_HASH__ || APP_VERSION;
 
   const listeners = new Map();
@@ -100,7 +100,6 @@
     otaChecking = true;
     try {
       const pair = loadPair();
-      // 1) Check paired Desktop Host first (instant auto-update whenever Desktop updates!)
       if (pair && pair.url) {
         try {
           const mr = await fetch(`${pair.url}/mobile/manifest`, { cache: 'no-store' });
@@ -122,7 +121,6 @@
         } catch { /* desktop host offline */ }
       }
 
-      // 2) Check Cloud / GitHub Releases OTA bundle (works even when PC is off)
       const feedUrl = resolveOtaUrlFromFeed(localSettings.updateFeedUrl);
       if (feedUrl) {
         const res = await fetch(feedUrl, { cache: 'no-store' });
@@ -219,7 +217,7 @@
     }
   }
 
-  // ---------- Standalone On-Device GramJS Engine (runs when PC is off) ----------
+  // ---------- Standalone On-Device GramJS Engine ----------
   const mStoreKey = 'tgkid-m-accounts';
   let mStore = { activeId: null, accounts: [] };
   try {
@@ -228,7 +226,7 @@
   } catch { /* empty */ }
   const saveMStore = () => localStorage.setItem(mStoreKey, JSON.stringify(mStore));
 
-  const mSessions = new Map(); // accId -> { id, client, entities, titles, msgs, vault }
+  const mSessions = new Map();
   let mLoginClient = null;
   let mLoginPending = null;
   let mQrSeq = 0;
@@ -241,14 +239,23 @@
   }
 
   function getVendor() {
-    if (!window.TGVendor) throw new Error('Standalone Telegram engine not loaded');
+    if (!window.TGVendor) {
+      throw new Error(window.__TG_VENDOR_ERR__ ? `Telegram engine error: ${window.__TG_VENDOR_ERR__}` : 'Standalone Telegram engine not loaded');
+    }
     return window.TGVendor;
   }
+
+  const errMsg = (e) => (e && (e.errorMessage || e.message)) || String(e || 'Error');
 
   function userName(u) {
     if (!u) return '';
     return [u.firstName, u.lastName].filter(Boolean).join(' ') || u.title || u.username || '';
   }
+
+  const activeUsername = (x) =>
+    (x && x.username) ||
+    (x && Array.isArray(x.usernames) && ((x.usernames.find((u) => u.active) || x.usernames[0] || {}).username)) ||
+    '';
 
   function getOrCreateMCtx(id) {
     if (!mSessions.has(id)) {
@@ -262,6 +269,11 @@
         rawMsgs: new Map(),
         mediaUrls: new Map(),
         storiesByPeer: new Map(),
+        reactionCache: null,
+        emojiDocs: new Map(),
+        emojiMediaCache: new Map(),
+        emojiPacksCache: null,
+        emojiSetDocs: new Map(),
         vault: loadVault(id),
       });
     }
@@ -276,6 +288,58 @@
     });
     await c.connect();
     return c;
+  }
+
+  async function resolveEntity(ctx, key) {
+    const s = String(key || '');
+    if (s === 'me') return ctx.client.getEntity('me');
+    if (ctx.entities.has(s)) return ctx.entities.get(s);
+    const { bigInt } = getVendor();
+    try { return await ctx.client.getEntity(bigInt(s)); } catch {}
+    return await ctx.client.getEntity(s);
+  }
+
+  function mapReactions(mr) {
+    if (!mr || !Array.isArray(mr.results) || !mr.results.length) return undefined;
+    return mr.results.map((r) => {
+      const emo = r.reaction && r.reaction.emoticon;
+      const docId = r.reaction && r.reaction.documentId ? String(r.reaction.documentId) : '';
+      return {
+        key: docId ? `doc:${docId}` : emo || '\u2B50',
+        emoji: emo || '\u2B50',
+        custom: !!docId,
+        count: r.count || 0,
+        mine: r.chosenOrder !== undefined && r.chosenOrder !== null,
+      };
+    });
+  }
+
+  function mapSentReaction(rc) {
+    const { Api } = getVendor();
+    if (!rc || (Api.ReactionEmpty && rc instanceof Api.ReactionEmpty)) return null;
+    if (rc.emoticon) return { emoji: rc.emoticon, key: rc.emoticon, custom: false };
+    if (rc.documentId) return { emoji: '\u2B50', key: 'doc:' + String(rc.documentId), custom: true };
+    if (Api.ReactionPaid && rc instanceof Api.ReactionPaid) return { emoji: '\u2B50', key: 'paid', custom: false, paid: true };
+    return null;
+  }
+
+  function registerStoryEntities(ctx, users, chats) {
+    const { getPeerId } = getVendor();
+    for (const u of users || []) {
+      try {
+        const pid = String(getPeerId(u));
+        ctx.entities.set(pid, u);
+        const nm = userName(u);
+        if (nm) ctx.titles.set(pid, nm);
+      } catch {}
+    }
+    for (const c of chats || []) {
+      try {
+        const pid = String(getPeerId(c));
+        ctx.entities.set(pid, c);
+        if (c.title) ctx.titles.set(pid, c.title);
+      } catch {}
+    }
   }
 
   function serializeMobileMedia(m) {
@@ -301,7 +365,7 @@
       }
       if (isSticker) type = 'sticker';
       else if (isAnimated) type = 'gif';
-      return { type, name, size: Number(String(d.size || 0)), mime: d.mimeType || '', duration, emoji, spoiler };
+      return { type, name, size: Number(String(d.size || 0)), mime: d.mimeType || '', duration, emoji, hasThumb: !!(d.thumbs && d.thumbs.length), spoiler };
     }
     return { type: 'other', spoiler };
   }
@@ -321,6 +385,7 @@
       senderId: senderId || undefined,
       sender: userName(senderEnt) || (senderId && ctx.titles.get(senderId)) || '',
       replyTo: m.replyTo && m.replyTo.replyToMsgId ? m.replyTo.replyToMsgId : null,
+      reactions: mapReactions(m.reactions),
       media: serializeMobileMedia(m),
     };
     if (!ctx.vault[chatId]) ctx.vault[chatId] = { title: ctx.titles.get(chatId) || chatId, msgs: {} };
@@ -332,6 +397,44 @@
     }
     ctx.vault[chatId].msgs[m.id] = { ...(prevStored || {}), ...msg };
     return ctx.vault[chatId].msgs[m.id];
+  }
+
+  function registerEmojiDoc(ctx, doc) {
+    const { Api } = getVendor();
+    if (!doc || !(doc instanceof Api.Document)) return null;
+    const id = String(doc.id);
+    ctx.emojiDocs.set(id, doc);
+    let alt = '\u2B50';
+    let free = false;
+    for (const a of doc.attributes || []) {
+      if (a instanceof Api.DocumentAttributeCustomEmoji) {
+        if (a.alt) alt = a.alt;
+        free = !!a.free;
+      } else if (a instanceof Api.DocumentAttributeSticker && a.alt && alt === '\u2B50') {
+        alt = a.alt;
+      }
+    }
+    return { id, alt, mime: doc.mimeType || '', free };
+  }
+
+  function serializeEmojiSet(ctx, rawSet, installedIds) {
+    const set = rawSet && rawSet.set ? rawSet.set : rawSet;
+    if (!set || !set.id) return null;
+    let coverId = set.thumbDocumentId ? String(set.thumbDocumentId) : '';
+    const covers = rawSet && Array.isArray(rawSet.covers) ? rawSet.covers : [];
+    for (const d of covers) {
+      const meta = registerEmojiDoc(ctx, d);
+      if (meta && !coverId) coverId = meta.id;
+    }
+    return {
+      id: String(set.id),
+      accessHash: String(set.accessHash || '0'),
+      title: set.title || 'Emoji Pack',
+      shortName: set.shortName || '',
+      count: set.count || 0,
+      installed: !!(set.installedDate || (installedIds && installedIds.has(String(set.id)))),
+      coverId,
+    };
   }
 
   function attachMobileLive(ctx) {
@@ -374,6 +477,14 @@
           }
           if (ids.length) { saveVault(ctx); emit('tg:deleted', { accountId: ctx.id, chatId: cid, ids }); }
         }
+      } else if (upd instanceof Api.UpdateMessageReactions && upd.peer) {
+        const cid = String(getPeerId(upd.peer));
+        const list = mapReactions(upd.reactions) || [];
+        if (ctx.vault[cid] && ctx.vault[cid].msgs[upd.msgId]) {
+          ctx.vault[cid].msgs[upd.msgId].reactions = list;
+          saveVault(ctx);
+        }
+        emit('tg:reactions', { accountId: ctx.id, chatId: cid, id: upd.msgId, reactions: list });
       }
     }, new Raw({}));
   }
@@ -410,6 +521,7 @@
       phone: me.phone || '',
       premium: !!me.premium,
       avatar: existing ? existing.avatar : null,
+      live: true,
     };
     if (existing) Object.assign(existing, entry);
     else mStore.accounts.push(entry);
@@ -434,19 +546,60 @@
     return ctx;
   };
 
-  async function downloadAsDataUrl(ctx, target, fallbackMime = 'image/jpeg') {
-    const { Buffer } = getVendor();
-    const buf = await ctx.client.downloadMedia(target, {});
-    if (!buf || !buf.length) throw new Error('Media unavailable');
-    const b = Buffer.isBuffer(buf) ? buf : Buffer.from(buf);
-    let mime = fallbackMime;
-    if (b.length > 12 && b.slice(0, 4).toString('ascii') === 'RIFF' && b.slice(8, 12).toString('ascii') === 'WEBP') mime = 'image/webp';
-    else if (b.length > 4 && b[0] === 0x89 && b[1] === 0x50) mime = 'image/png';
-    else if (b.length > 6 && b.slice(0, 3).toString('ascii') === 'GIF') mime = 'image/gif';
-    return `data:${mime};base64,${b.toString('base64')}`;
+  function detectMime(b, fallback = 'image/jpeg') {
+    if (b.length > 12 && b.slice(0, 4).toString('ascii') === 'RIFF' && b.slice(8, 12).toString('ascii') === 'WEBP') return 'image/webp';
+    if (b.length > 4 && b[0] === 0x89 && b[1] === 0x50) return 'image/png';
+    if (b.length > 6 && b.slice(0, 3).toString('ascii') === 'GIF') return 'image/gif';
+    return fallback;
   }
 
-  // Standalone RPC table
+  async function downloadAsDataUrl(ctx, target, fallbackMime = 'image/jpeg', opts = {}) {
+    const { Api, Buffer } = getVendor();
+    let dlOpts = {};
+    if (opts && opts.thumb) {
+      const doc = target && target.media && target.media.document ? target.media.document : (target && target.document ? target.document : target);
+      const thumbs = (doc && doc.thumbs ? doc.thumbs : []).filter((t) => !(t instanceof Api.PhotoPathSize));
+      if (thumbs.length) dlOpts = { thumb: thumbs[thumbs.length - 1] };
+    }
+    const buf = await ctx.client.downloadMedia(target, dlOpts);
+    if (!buf || !buf.length) throw new Error('Media unavailable');
+    const b = Buffer.isBuffer(buf) ? buf : Buffer.from(buf);
+    const mime = detectMime(b, fallbackMime);
+    return { url: `data:${mime};base64,${b.toString('base64')}`, mime, buf: b };
+  }
+
+  function saveBlobToPhone(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename || 'tgkid-file';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }
+
+  function pickLocalFile() {
+    return new Promise((resolve) => {
+      const inp = document.createElement('input');
+      inp.type = 'file';
+      inp.style.display = 'none';
+      let settled = false;
+      const done = (file) => {
+        if (settled) return;
+        settled = true;
+        inp.remove();
+        resolve(file || null);
+      };
+      inp.addEventListener('change', () => done(inp.files && inp.files[0]), { once: true });
+      inp.addEventListener('cancel', () => done(null), { once: true });
+      document.body.appendChild(inp);
+      inp.click();
+    });
+  }
+
+  const FALLBACK_REACTIONS = ['\uD83D\uDC4D', '\u2764\uFE0F', '\uD83D\uDD25', '\uD83C\uDF89', '\uD83D\uDE01', '\uD83D\uDE22', '\uD83D\uDC4E', '\uD83E\uDD14'];
+
   const standaloneHandlers = {
     'settings:get': async () => localSettings,
     'settings:set': async (patch) => { localSettings = { ...localSettings, ...(patch || {}) }; saveLocalSettings(); return localSettings; },
@@ -499,19 +652,23 @@
                 return;
               }
             }
-            if (res.token) {
+            if (res && res.token) {
               const b64url = Buffer.from(res.token).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-              const qr = await QRCode.toDataURL(`tg://login?token=${b64url}`, { margin: 1, width: 230 });
-              emit('auth:qr', { qr, expires: (res.expires || 0) * 1000 });
+              const qr = await QRCode.toDataURL(`tg://login?token=${b64url}`, {
+                margin: 2,
+                width: 240,
+                color: { dark: '#0b1119', light: '#ffffff' },
+              });
+              emit('auth:qr', { image: qr, expires: (res.expires || 0) * 1000 });
             }
             await new Promise((r) => setTimeout(r, 2500));
           } catch (e) {
-            if (/SESSION_PASSWORD_NEEDED/i.test(e.errorMessage || e.message || '')) {
+            if (/SESSION_PASSWORD_NEEDED/i.test(errMsg(e))) {
               const pwd = await c.invoke(new Api.account.GetPassword());
               emit('auth:qr-password', { hint: pwd.hint || '' });
               return;
             }
-            emit('auth:qr-error', { error: e.errorMessage || e.message || String(e) });
+            emit('auth:qr-error', { error: errMsg(e) });
             return;
           }
         }
@@ -556,11 +713,11 @@
         mLoginClient = null;
         return await registerMobileLogin(c);
       } catch (e) {
-        if (/SESSION_PASSWORD_NEEDED/i.test(e.errorMessage || e.message || '')) {
+        if (/SESSION_PASSWORD_NEEDED/i.test(errMsg(e))) {
           const pwd = await mLoginClient.invoke(new Api.account.GetPassword());
           return { ok: false, needPassword: true, hint: pwd.hint || '' };
         }
-        return { ok: false, error: e.errorMessage || e.message || String(e) };
+        return { ok: false, error: errMsg(e) };
       }
     },
     'auth:password': async ({ password }) => {
@@ -603,6 +760,19 @@
       saveMStore();
       return { ok: true, me: { ...acc, online: true }, accounts: mStore.accounts, activeId: acc.id };
     },
+    'accounts:toggle-live': async ({ accountId, live }) => {
+      const acc = mStore.accounts.find((a) => a.id === String(accountId));
+      if (!acc) return { ok: false, error: 'Account not found' };
+      acc.live = !!live;
+      saveMStore();
+      if (live) await ensureMobileAccount(acc);
+      else if (accountId !== mStore.activeId) {
+        const c = mSessions.get(accountId);
+        if (c && c.client) { try { await c.client.disconnect(); } catch {} }
+        mSessions.delete(accountId);
+      }
+      return { ok: true, accounts: mStore.accounts.map((a) => ({ ...a, online: mSessions.has(a.id), unread: 0 })) };
+    },
     'tg:chats': async () => {
       const ctx = activeMCtx();
       const [mainDialogs, archDialogs] = await Promise.all([
@@ -635,10 +805,45 @@
       saveVault(ctx);
       return { ok: true, chats };
     },
-    'tg:folders': async () => ({ ok: true, folders: [{ id: 'all', title: 'All', isDefault: true }] }),
+    'tg:folders': async () => {
+      const { Api, getPeerId } = getVendor();
+      const ctx = activeMCtx();
+      if (!Api.messages || !Api.messages.GetDialogFilters) {
+        return { ok: true, folders: [{ id: 'all', title: 'All', isDefault: true }] };
+      }
+      const res = await ctx.client.invoke(new Api.messages.GetDialogFilters());
+      const raw = (res && res.filters) || [];
+      const folders = [];
+      const peerIdOf = (p) => { try { return String(getPeerId(p)); } catch { return ''; } };
+      for (const f of raw) {
+        if (Api.DialogFilterDefault && f instanceof Api.DialogFilterDefault) {
+          folders.push({ id: 'all', title: 'All', isDefault: true });
+        } else if ((Api.DialogFilter && f instanceof Api.DialogFilter) || (Api.DialogFilterChatlist && f instanceof Api.DialogFilterChatlist)) {
+          folders.push({
+            id: String(f.id),
+            title: (f.title && f.title.text) || String(f.title || 'Folder'),
+            emoticon: f.emoticon || '',
+            isDefault: false,
+            contacts: !!f.contacts,
+            nonContacts: !!f.nonContacts,
+            groups: !!f.groups,
+            broadcasts: !!f.broadcasts,
+            bots: !!f.bots,
+            excludeMuted: !!f.excludeMuted,
+            excludeRead: !!f.excludeRead,
+            excludeArchived: !!f.excludeArchived,
+            pinnedPeers: (f.pinnedPeers || []).map(peerIdOf).filter(Boolean),
+            includePeers: (f.includePeers || []).map(peerIdOf).filter(Boolean),
+            excludePeers: (f.excludePeers || []).map(peerIdOf).filter(Boolean),
+          });
+        }
+      }
+      if (!folders.some((f) => f.isDefault)) folders.unshift({ id: 'all', title: 'All', isDefault: true });
+      return { ok: true, folders };
+    },
     'tg:messages': async ({ chatId, limit = 40, offsetId = 0 }) => {
       const ctx = activeMCtx();
-      const ent = ctx.entities.get(String(chatId)) || chatId;
+      const ent = await resolveEntity(ctx, chatId);
       const list = await ctx.client.getMessages(ent, { limit, ...(offsetId ? { offsetId } : {}) });
       const fetchedIds = new Set(list.map((x) => x.id));
       const msgs = list.map((m) => serializeMobileMsg(ctx, String(chatId), m)).reverse();
@@ -664,10 +869,25 @@
     },
     'tg:send': async ({ chatId, text, replyTo, silent }) => {
       const ctx = activeMCtx();
-      const m = await ctx.client.sendMessage(ctx.entities.get(String(chatId)) || chatId, {
-        message: text,
+      const ent = await resolveEntity(ctx, chatId);
+      const m = await ctx.client.sendMessage(ent, { message: text, replyTo: replyTo || undefined, silent: !!silent });
+      const sm = serializeMobileMsg(ctx, String(chatId), m);
+      saveVault(ctx);
+      return { ok: true, message: sm };
+    },
+    'tg:send-file': async ({ chatId, caption, replyTo }) => {
+      const { CustomFile } = getVendor();
+      const ctx = activeMCtx();
+      const file = await pickLocalFile();
+      if (!file) return { ok: true, canceled: true };
+      const buf = new Uint8Array(await file.arrayBuffer());
+      const { Buffer } = getVendor();
+      const cf = new CustomFile(file.name, file.size, '', Buffer.from(buf));
+      const ent = await resolveEntity(ctx, chatId);
+      const m = await ctx.client.sendFile(ent, {
+        file: cf,
+        caption: caption || undefined,
         replyTo: replyTo || undefined,
-        silent: !!silent,
       });
       const sm = serializeMobileMsg(ctx, String(chatId), m);
       saveVault(ctx);
@@ -675,33 +895,69 @@
     },
     'tg:edit': async ({ chatId, id, text }) => {
       const ctx = activeMCtx();
-      await ctx.client.editMessage(ctx.entities.get(String(chatId)) || chatId, { message: Number(id), text });
+      const ent = await resolveEntity(ctx, chatId);
+      await ctx.client.editMessage(ent, { message: Number(id), text });
       return { ok: true };
     },
     'tg:delete': async ({ chatId, ids, revoke = true }) => {
       const ctx = activeMCtx();
-      await ctx.client.deleteMessages(ctx.entities.get(String(chatId)) || chatId, ids, { revoke });
+      const ent = await resolveEntity(ctx, chatId);
+      await ctx.client.deleteMessages(ent, ids, { revoke });
+      return { ok: true };
+    },
+    'tg:forward': async ({ fromChatId, ids, toChatId }) => {
+      const ctx = activeMCtx();
+      const [toEnt, fromEnt] = await Promise.all([resolveEntity(ctx, toChatId), resolveEntity(ctx, fromChatId)]);
+      await ctx.client.forwardMessages(toEnt, { messages: ids, fromPeer: fromEnt });
       return { ok: true };
     },
     'tg:mark-read': async ({ chatId }) => {
       const ctx = activeMCtx();
-      await ctx.client.markAsRead(ctx.entities.get(String(chatId)) || chatId);
+      await ctx.client.markAsRead(await resolveEntity(ctx, chatId));
+      return { ok: true };
+    },
+    'tg:search': async ({ chatId, query }) => {
+      const ctx = activeMCtx();
+      const found = Array.from(await ctx.client.getMessages(await resolveEntity(ctx, chatId), { search: query, limit: 50 })).filter(Boolean);
+      return { ok: true, messages: found.map((m) => serializeMobileMsg(ctx, String(chatId), m)) };
+    },
+    'tg:resolve': async ({ username }) => {
+      const { getPeerId } = getVendor();
+      const ctx = activeMCtx();
+      const ent = await ctx.client.getEntity(String(username || '').replace(/^@/, ''));
+      const id = String(getPeerId(ent));
+      const title = userName(ent) || username;
+      ctx.entities.set(id, ent);
+      ctx.titles.set(id, title);
+      const type = ent.className === 'User' ? 'user' : ent.broadcast ? 'channel' : 'group';
+      return { ok: true, chat: { id, title, unread: 0, date: Date.now(), last: '', type, premium: !!ent.premium } };
+    },
+    'tg:pin-chat': async ({ chatId, pinned }) => {
+      const { Api } = getVendor();
+      const ctx = activeMCtx();
+      const peer = await ctx.client.getInputEntity(await resolveEntity(ctx, chatId));
+      await ctx.client.invoke(new Api.messages.ToggleDialogPin({
+        peer: new Api.InputDialogPeer({ peer }),
+        pinned: !!pinned,
+      }));
       return { ok: true };
     },
     'tg:archive-chat': async ({ chatId, archived }) => {
       const { Api } = getVendor();
       const ctx = activeMCtx();
-      const peer = await ctx.client.getInputEntity(ctx.entities.get(String(chatId)) || chatId);
+      const peer = await ctx.client.getInputEntity(await resolveEntity(ctx, chatId));
       await ctx.client.invoke(new Api.folders.EditPeerFolders({
         folderPeers: [new Api.InputFolderPeer({ peer, folderId: archived ? 1 : 0 })],
       }));
       return { ok: true, archived: !!archived };
     },
-    'tg:avatar': async ({ id }) => {
+    'tg:avatar': async ({ id, chatId }) => {
+      const keyId = String(id || chatId || '');
+      if (!keyId) return { ok: false };
       const ctx = activeMCtx();
-      const key = 'av:' + id;
+      const key = 'av:' + keyId;
       if (ctx.mediaUrls.has(key)) return { ok: true, url: ctx.mediaUrls.get(key) };
-      const ent = ctx.entities.get(String(id));
+      const ent = ctx.entities.get(keyId);
       if (!ent) return { ok: false };
       const { Buffer } = getVendor();
       const buf = await ctx.client.downloadProfilePhoto(ent, { isBig: false });
@@ -710,17 +966,17 @@
       ctx.mediaUrls.set(key, url);
       return { ok: true, url };
     },
-    'tg:photo': async ({ chatId, id }) => {
+    'tg:photo': async ({ chatId, id, thumb }) => {
       const ctx = activeMCtx();
-      const key = `${chatId}:${id}`;
+      const key = `${chatId}:${id}${thumb ? ':t' : ''}`;
       if (ctx.mediaUrls.has(key)) return { ok: true, url: ctx.mediaUrls.get(key) };
-      let m = ctx.rawMsgs.get(key);
+      let m = ctx.rawMsgs.get(`${chatId}:${id}`);
       if (!m) {
-        const [fetched] = await ctx.client.getMessages(ctx.entities.get(String(chatId)) || chatId, { ids: Number(id) });
+        const [fetched] = await ctx.client.getMessages(await resolveEntity(ctx, chatId), { ids: Number(id) });
         m = fetched;
       }
       if (!m) return { ok: false, error: 'Media not found' };
-      const url = await downloadAsDataUrl(ctx, m);
+      const { url } = await downloadAsDataUrl(ctx, m, 'image/jpeg', { thumb: !!thumb });
       ctx.mediaUrls.set(key, url);
       return { ok: true, url };
     },
@@ -730,13 +986,380 @@
       if (ctx.mediaUrls.has(key)) return { ok: true, url: ctx.mediaUrls.get(key) };
       let m = ctx.rawMsgs.get(`${chatId}:${id}`);
       if (!m) {
-        const [fetched] = await ctx.client.getMessages(ctx.entities.get(String(chatId)) || chatId, { ids: Number(id) });
+        const [fetched] = await ctx.client.getMessages(await resolveEntity(ctx, chatId), { ids: Number(id) });
         m = fetched;
       }
       if (!m) return { ok: false, error: 'Audio not found' };
-      const url = await downloadAsDataUrl(ctx, m, 'audio/ogg');
+      const { url } = await downloadAsDataUrl(ctx, m, 'audio/ogg');
       ctx.mediaUrls.set(key, url);
       return { ok: true, url };
+    },
+    'tg:download': async ({ chatId, id }) => {
+      const ctx = activeMCtx();
+      let m = ctx.rawMsgs.get(`${chatId}:${id}`);
+      if (!m) {
+        const [fetched] = await ctx.client.getMessages(await resolveEntity(ctx, chatId), { ids: Number(id) });
+        m = fetched;
+      }
+      if (!m || !m.media) return { ok: false, error: 'Media unavailable' };
+      const media = serializeMobileMedia(m) || {};
+      const { url, mime, buf } = await downloadAsDataUrl(ctx, m, media.mime || 'application/octet-stream');
+      const ext = mime.includes('/') ? '.' + mime.split('/')[1].replace(/[^a-z0-9]/gi, '') : '';
+      const name = media.name || `tgkid_${id}${ext}`;
+      const blob = new Blob([buf], { type: mime });
+      if (navigator.share && navigator.canShare) {
+        try {
+          const f = new File([blob], name, { type: mime });
+          if (navigator.canShare({ files: [f] })) {
+            await navigator.share({ files: [f] });
+            return { ok: true, url };
+          }
+        } catch {}
+      }
+      saveBlobToPhone(blob, name);
+      return { ok: true, url };
+    },
+    'tg:profile': async ({ chatId, userId } = {}) => {
+      const { Api, getPeerId, QRCode } = getVendor();
+      const ctx = activeMCtx();
+      const key = String(userId || chatId);
+      const ent = await resolveEntity(ctx, key);
+      const p = { id: key };
+      if (ent instanceof Api.User) {
+        const res = await ctx.client.invoke(new Api.users.GetFullUser({ id: ent }));
+        const u = (res.users || []).find((x) => String(x.id) === String(ent.id)) || ent;
+        const f = res.fullUser || {};
+        p.id = String(u.id);
+        p.kind = u.bot ? 'bot' : 'user';
+        p.title = userName(u) || 'Deleted Account';
+        p.firstName = u.firstName || '';
+        p.lastName = u.lastName || '';
+        p.username = activeUsername(u);
+        p.usernames = Array.isArray(u.usernames) ? u.usernames.map((x) => x.username).filter(Boolean) : [];
+        p.phone = u.phone ? '+' + String(u.phone).replace(/^\+/, '') : '';
+        p.premium = !!u.premium;
+        p.verified = !!u.verified;
+        p.scam = !!(u.scam || u.fake);
+        p.isSelf = !!u.self;
+        p.contact = !!u.contact;
+        p.mutualContact = !!u.mutualContact;
+        p.hasStories = Boolean(u.storiesMaxId && !u.storiesUnavailable);
+        p.about = f.about || '';
+        p.commonChats = f.commonChatsCount || 0;
+        p.blocked = !!f.blocked;
+        const mu = f.notifySettings && f.notifySettings.muteUntil;
+        p.muted = !!(mu && mu > Date.now() / 1000);
+      } else if (ent instanceof Api.Channel) {
+        const res = await ctx.client.invoke(new Api.channels.GetFullChannel({ channel: ent }));
+        const ch = (res.chats || []).find((x) => String(x.id) === String(ent.id)) || ent;
+        const f = res.fullChat || {};
+        p.id = String(getPeerId(ch));
+        p.kind = ch.broadcast ? 'channel' : 'group';
+        p.title = ch.title || 'Channel';
+        p.username = activeUsername(ch);
+        p.verified = !!ch.verified;
+        p.about = f.about || '';
+        p.members = f.participantsCount || ch.participantsCount || 0;
+        p.inviteLink = (f.exportedInvite && f.exportedInvite.link) || '';
+        const mu = f.notifySettings && f.notifySettings.muteUntil;
+        p.muted = !!(mu && mu > Date.now() / 1000);
+      } else if (ent instanceof Api.Chat) {
+        const res = await ctx.client.invoke(new Api.messages.GetFullChat({ chatId: ent.id }));
+        const f = res.fullChat || {};
+        p.id = String(getPeerId(ent));
+        p.kind = 'group';
+        p.title = ent.title || 'Group';
+        p.about = f.about || '';
+        p.members = ent.participantsCount || 0;
+      }
+      try {
+        const { Buffer } = getVendor();
+        const buf = await ctx.client.downloadProfilePhoto(ent, { isBig: true });
+        if (buf && buf.length) p.photo = 'data:image/jpeg;base64,' + Buffer.from(buf).toString('base64');
+      } catch {}
+      if (QRCode && p.username) {
+        try { p.qrImage = await QRCode.toDataURL('https://t.me/' + p.username, { margin: 2, width: 220 }); } catch {}
+      }
+      ctx.entities.set(p.id, ent);
+      ctx.titles.set(p.id, p.title);
+      return { ok: true, profile: p };
+    },
+    'tg:update-profile': async ({ firstName, lastName, about }) => {
+      const { Api } = getVendor();
+      const ctx = activeMCtx();
+      await ctx.client.invoke(new Api.account.UpdateProfile({
+        firstName: firstName !== undefined ? String(firstName) : undefined,
+        lastName: lastName !== undefined ? String(lastName) : undefined,
+        about: about !== undefined ? String(about) : undefined,
+      }));
+      const me = await ctx.client.getMe();
+      const acc = mStore.accounts.find((a) => a.id === ctx.id);
+      if (acc && me) { acc.name = userName(me) || acc.name; acc.username = me.username || ''; saveMStore(); }
+      return { ok: true, name: acc ? acc.name : userName(me) };
+    },
+    'tg:mute': async ({ chatId, mute }) => {
+      const { Api } = getVendor();
+      const ctx = activeMCtx();
+      const peer = await ctx.client.getInputEntity(await resolveEntity(ctx, chatId));
+      await ctx.client.invoke(new Api.account.UpdateNotifySettings({
+        peer: new Api.InputNotifyPeer({ peer }),
+        settings: new Api.InputPeerNotifySettings({ muteUntil: mute ? 2147483647 : 0 }),
+      }));
+      return { ok: true, muted: !!mute };
+    },
+    'tg:block': async ({ chatId, block }) => {
+      const { Api } = getVendor();
+      const ctx = activeMCtx();
+      const id = await ctx.client.getInputEntity(await resolveEntity(ctx, chatId));
+      await ctx.client.invoke(block ? new Api.contacts.Block({ id }) : new Api.contacts.Unblock({ id }));
+      return { ok: true, blocked: !!block };
+    },
+    'tg:contact-add': async ({ userId, firstName, lastName, phone }) => {
+      const { Api } = getVendor();
+      const ctx = activeMCtx();
+      const id = await ctx.client.getInputEntity(await resolveEntity(ctx, userId));
+      await ctx.client.invoke(new Api.contacts.AddContact({
+        id,
+        firstName: String(firstName || 'Contact').trim() || 'Contact',
+        lastName: String(lastName || '').trim(),
+        phone: String(phone || '').trim(),
+        addPhonePrivacyException: false,
+      }));
+      return { ok: true };
+    },
+    'tg:contact-delete': async ({ userId }) => {
+      const { Api } = getVendor();
+      const ctx = activeMCtx();
+      const id = await ctx.client.getInputEntity(await resolveEntity(ctx, userId));
+      await ctx.client.invoke(new Api.contacts.DeleteContacts({ id: [id] }));
+      return { ok: true };
+    },
+    'tg:shared-media': async ({ chatId, kind, limit = 40 }) => {
+      const { Api } = getVendor();
+      const map = {
+        photos: 'InputMessagesFilterPhotos',
+        videos: 'InputMessagesFilterVideo',
+        photoVideo: 'InputMessagesFilterPhotoVideo',
+        files: 'InputMessagesFilterDocument',
+        links: 'InputMessagesFilterUrl',
+        voice: 'InputMessagesFilterVoice',
+        music: 'InputMessagesFilterMusic',
+        gifs: 'InputMessagesFilterGif',
+      };
+      const cls = map[kind];
+      if (!cls || !Api[cls]) return { ok: false, error: 'Unsupported media filter' };
+      const ctx = activeMCtx();
+      const raw = Array.from(await ctx.client.getMessages(await resolveEntity(ctx, chatId), { limit, filter: new Api[cls]() })).filter(Boolean);
+      return { ok: true, items: raw.map((m) => serializeMobileMsg(ctx, String(chatId), m)) };
+    },
+    'tg:common-chats': async ({ userId, limit = 40 }) => {
+      const { Api, getPeerId, bigInt } = getVendor();
+      const ctx = activeMCtx();
+      const id = await ctx.client.getInputEntity(await resolveEntity(ctx, userId));
+      const res = await ctx.client.invoke(new Api.messages.GetCommonChats({ userId: id, maxId: bigInt.zero, limit }));
+      const chats = (res.chats || []).map((ch) => {
+        const cid = String(getPeerId(ch));
+        const title = ch.title || 'Group';
+        ctx.entities.set(cid, ch);
+        ctx.titles.set(cid, title);
+        return { id: cid, title, members: ch.participantsCount || 0, type: ch.broadcast ? 'channel' : 'group' };
+      });
+      return { ok: true, chats };
+    },
+    'tg:content-settings-get': async () => {
+      const { Api } = getVendor();
+      const ctx = activeMCtx();
+      if (!Api.account || !Api.account.GetContentSettings) return { ok: true, sensitiveEnabled: false, sensitiveCanChange: false };
+      const res = await ctx.client.invoke(new Api.account.GetContentSettings());
+      return { ok: true, sensitiveEnabled: !!(res && res.sensitiveEnabled), sensitiveCanChange: !!(res && res.sensitiveCanChange) };
+    },
+    'tg:content-settings-set': async ({ sensitiveEnabled }) => {
+      const { Api } = getVendor();
+      const ctx = activeMCtx();
+      if (!Api.account || !Api.account.SetContentSettings) return { ok: false, error: 'Content settings API unavailable' };
+      await ctx.client.invoke(new Api.account.SetContentSettings({ sensitiveEnabled: !!sensitiveEnabled }));
+      return { ok: true, sensitiveEnabled: !!sensitiveEnabled };
+    },
+    'tg:global-privacy-get': async () => {
+      const { Api } = getVendor();
+      const ctx = activeMCtx();
+      if (!Api.account || !Api.account.GetGlobalPrivacySettings) return { ok: true, keepArchivedUnmuted: false, archiveAndMuteNewNoncontactPeers: false };
+      const res = await ctx.client.invoke(new Api.account.GetGlobalPrivacySettings());
+      return {
+        ok: true,
+        keepArchivedUnmuted: !!(res && res.keepArchivedUnmuted),
+        archiveAndMuteNewNoncontactPeers: !!(res && res.archiveAndMuteNewNoncontactPeers),
+      };
+    },
+    'tg:global-privacy-set': async (patch) => {
+      const { Api } = getVendor();
+      const ctx = activeMCtx();
+      if (!Api.account || !Api.account.GetGlobalPrivacySettings || !Api.account.SetGlobalPrivacySettings) {
+        return { ok: false, error: 'Global privacy settings unavailable' };
+      }
+      const cur = await ctx.client.invoke(new Api.account.GetGlobalPrivacySettings());
+      const next = new Api.GlobalPrivacySettings({
+        archiveAndMuteNewNoncontactPeers: patch && patch.archiveAndMuteNewNoncontactPeers !== undefined
+          ? !!patch.archiveAndMuteNewNoncontactPeers
+          : !!(cur && cur.archiveAndMuteNewNoncontactPeers),
+        keepArchivedUnmuted: patch && patch.keepArchivedUnmuted !== undefined
+          ? !!patch.keepArchivedUnmuted
+          : !!(cur && cur.keepArchivedUnmuted),
+        keepArchivedFolders: !!(cur && cur.keepArchivedFolders),
+        hideReadMarks: !!(cur && cur.hideReadMarks),
+        newNoncontactPeersRequirePremium: !!(cur && cur.newNoncontactPeersRequirePremium),
+      });
+      const saved = await ctx.client.invoke(new Api.account.SetGlobalPrivacySettings({ settings: next }));
+      return {
+        ok: true,
+        keepArchivedUnmuted: !!(saved && saved.keepArchivedUnmuted),
+        archiveAndMuteNewNoncontactPeers: !!(saved && saved.archiveAndMuteNewNoncontactPeers),
+      };
+    },
+    'tg:reactions-available': async () => {
+      const { Api } = getVendor();
+      const ctx = activeMCtx();
+      if (!ctx.reactionCache) {
+        const res = await ctx.client.invoke(new Api.messages.GetAvailableReactions({ hash: 0 }));
+        ctx.reactionCache = (res.reactions || []).filter((r) => !r.inactive).map((r) => ({ emoji: r.reaction, premium: !!r.premium }));
+      }
+      const base = ctx.reactionCache.length ? ctx.reactionCache : FALLBACK_REACTIONS.map((emoji) => ({ emoji, premium: false }));
+      return { ok: true, isPremium: ctx.isPremium, reactions: ctx.isPremium ? base : base.filter((r) => !r.premium) };
+    },
+    'tg:react': async ({ chatId, id, key }) => {
+      const { Api, bigInt } = getVendor();
+      const ctx = activeMCtx();
+      const ent = await resolveEntity(ctx, chatId);
+      const [curMsg] = await ctx.client.getMessages(ent, { ids: Number(id) });
+      const chosen = ((curMsg && curMsg.reactions && curMsg.reactions.results) || []).filter((r) => r.chosenOrder !== undefined && r.chosenOrder !== null);
+      const keyOf = (r) => (r.reaction && r.reaction.documentId ? 'doc:' + String(r.reaction.documentId) : (r.reaction && r.reaction.emoticon) || '');
+      let next = [];
+      if (key) {
+        const idx = chosen.findIndex((rc) => keyOf(rc) === key);
+        if (idx >= 0) next = chosen.filter((_, i) => i !== idx).map((x) => x.reaction);
+        else {
+          const added = String(key).startsWith('doc:')
+            ? new Api.ReactionCustomEmoji({ documentId: bigInt(String(key).slice(4)) })
+            : new Api.ReactionEmoji({ emoticon: String(key) });
+          next = ctx.isPremium ? [...chosen.slice(-2).map((x) => x.reaction), added] : [added];
+        }
+      }
+      await ctx.client.invoke(new Api.messages.SendReaction({ peer: ent, msgId: Number(id), reaction: next }));
+      const [m] = await ctx.client.getMessages(ent, { ids: Number(id) });
+      const reactions = mapReactions(m && m.reactions) || [];
+      return { ok: true, reactions };
+    },
+    'tg:emoji-packs': async () => {
+      const { Api, bigInt } = getVendor();
+      const ctx = activeMCtx();
+      if (ctx.emojiPacksCache) return { ok: true, isPremium: ctx.isPremium, packs: ctx.emojiPacksCache };
+      const [instRes, featRes] = await Promise.allSettled([
+        ctx.client.invoke(new Api.messages.GetEmojiStickers({ hash: bigInt.zero })),
+        ctx.client.invoke(new Api.messages.GetFeaturedEmojiStickers({ hash: bigInt.zero })),
+      ]);
+      const inst = instRes.status === 'fulfilled' && instRes.value && Array.isArray(instRes.value.sets) ? instRes.value.sets : [];
+      const feat = featRes.status === 'fulfilled' && featRes.value && Array.isArray(featRes.value.sets) ? featRes.value.sets : [];
+      const instIds = new Set(inst.map((s) => String(s.id)));
+      const seen = new Set();
+      const packs = [];
+      for (const s of [...inst, ...feat]) {
+        const p = serializeEmojiSet(ctx, s, instIds);
+        if (p && !seen.has(p.id)) { seen.add(p.id); packs.push(p); }
+      }
+      ctx.emojiPacksCache = packs;
+      return { ok: true, isPremium: ctx.isPremium, packs };
+    },
+    'tg:emoji-pack-items': async ({ id, accessHash }) => {
+      const { Api, bigInt } = getVendor();
+      const ctx = activeMCtx();
+      const sid = String(id);
+      if (ctx.emojiSetDocs.has(sid)) return { ok: true, items: ctx.emojiSetDocs.get(sid) };
+      const res = await ctx.client.invoke(new Api.messages.GetStickerSet({
+        stickerset: new Api.InputStickerSetID({ id: bigInt(sid), accessHash: bigInt(String(accessHash || '0')) }),
+        hash: 0,
+      }));
+      const items = (res.documents || []).map((d) => registerEmojiDoc(ctx, d)).filter(Boolean);
+      ctx.emojiSetDocs.set(sid, items);
+      return { ok: true, items };
+    },
+    'tg:emoji-search-sets': async ({ query }) => {
+      const { Api, bigInt } = getVendor();
+      const ctx = activeMCtx();
+      const q = String(query || '').trim();
+      if (!q) return { ok: true, packs: [] };
+      const res = await ctx.client.invoke(new Api.messages.SearchEmojiStickerSets({ excludeFeatured: false, q, hash: bigInt.zero }));
+      return { ok: true, packs: (res.sets || []).map((s) => serializeEmojiSet(ctx, s, null)).filter(Boolean) };
+    },
+    'tg:emoji-install-pack': async ({ id, accessHash, uninstall }) => {
+      const { Api, bigInt } = getVendor();
+      const ctx = activeMCtx();
+      const stickerset = new Api.InputStickerSetID({ id: bigInt(String(id)), accessHash: bigInt(String(accessHash || '0')) });
+      await ctx.client.invoke(uninstall ? new Api.messages.UninstallStickerSet({ stickerset }) : new Api.messages.InstallStickerSet({ stickerset, archived: false }));
+      ctx.emojiPacksCache = null;
+      return { ok: true };
+    },
+    'tg:emoji-media': async ({ id }) => {
+      const { Api, bigInt } = getVendor();
+      const ctx = activeMCtx();
+      const docId = String(id);
+      if (ctx.emojiMediaCache.has(docId)) return { ok: true, ...ctx.emojiMediaCache.get(docId) };
+      let doc = ctx.emojiDocs.get(docId);
+      if (!doc) {
+        const docs = await ctx.client.invoke(new Api.messages.GetCustomEmojiDocuments({ documentId: [bigInt(docId)] }));
+        for (const d of docs || []) registerEmojiDoc(ctx, d);
+        doc = ctx.emojiDocs.get(docId);
+      }
+      if (!doc) return { ok: false, error: 'Custom emoji not found' };
+      const meta = registerEmojiDoc(ctx, doc) || { alt: '\u2B50' };
+      let entry = null;
+      if (doc.mimeType === 'image/webp' || doc.mimeType === 'image/png') {
+        const { url } = await downloadAsDataUrl(ctx, doc, doc.mimeType);
+        entry = { url, isVideo: false, alt: meta.alt };
+      } else if (doc.mimeType === 'video/webm') {
+        const { url } = await downloadAsDataUrl(ctx, doc, 'video/webm');
+        entry = { url, isVideo: true, alt: meta.alt };
+      } else {
+        const thumbs = (doc.thumbs || []).filter((t) => !(t instanceof Api.PhotoPathSize));
+        if (thumbs.length) {
+          const buf = await ctx.client.downloadMedia(doc, { thumb: thumbs[thumbs.length - 1] });
+          if (buf && buf.length) {
+            const { Buffer } = getVendor();
+            const b = Buffer.from(buf);
+            entry = { url: `data:${detectMime(b)};base64,${b.toString('base64')}`, isVideo: false, alt: meta.alt };
+          }
+        }
+      }
+      if (!entry) return { ok: false, alt: meta.alt, error: 'Preview unavailable' };
+      ctx.emojiMediaCache.set(docId, entry);
+      return { ok: true, ...entry };
+    },
+    'tg:translate': async ({ chatId, id, ids, text, toLang }) => {
+      const { Api } = getVendor();
+      const ctx = activeMCtx();
+      const lang = toLang || localSettings.translateLang || 'en';
+      const list = Array.isArray(ids) && ids.length ? ids : id ? [id] : [];
+      if (list.length && chatId) {
+        const res = await ctx.client.invoke(new Api.messages.TranslateText({ peer: await resolveEntity(ctx, chatId), id: list, toLang: lang }));
+        const translations = {};
+        (res.result || []).forEach((r, idx) => { if (r && r.text) translations[list[idx]] = r.text; });
+        return { ok: true, translations, text: id ? (translations[id] || '') : '' };
+      }
+      const res = await ctx.client.invoke(new Api.messages.TranslateText({ text: [new Api.TextWithEntities({ text: String(text || ''), entities: [] })], toLang: lang }));
+      const out = (res.result && res.result[0] && res.result[0].text) || '';
+      return { ok: true, text: out, translations: {} };
+    },
+    'tg:transcribe': async ({ chatId, id }) => {
+      const { Api } = getVendor();
+      const ctx = activeMCtx();
+      const peer = await resolveEntity(ctx, chatId);
+      let res = await ctx.client.invoke(new Api.messages.TranscribeAudio({ peer, msgId: Number(id) }));
+      let tries = 0;
+      while (res.pending && tries < 6) {
+        await new Promise((r) => setTimeout(r, 2000));
+        res = await ctx.client.invoke(new Api.messages.TranscribeAudio({ peer, msgId: Number(id) }));
+        tries++;
+      }
+      return { ok: true, text: res.text || '', pending: !!res.pending };
     },
     'archive:list': async ({ kind }) => {
       const ctx = mSessions.get(mStore.activeId);
@@ -752,13 +1375,18 @@
       items.sort((a, b) => (b.deletedAt || b.date) - (a.deletedAt || a.date));
       return { ok: true, items };
     },
+    'archive:export': async ({ kind = 'all' } = {}) => {
+      const { items } = await standaloneHandlers['archive:list']({ kind });
+      const blob = new Blob([JSON.stringify(items, null, 2)], { type: 'application/json' });
+      saveBlobToPhone(blob, `tgkid-${kind}-vault.json`);
+      return { ok: true, count: items.length };
+    },
     'tg:stories-list': async () => {
       const { Api, getPeerId } = getVendor();
       const ctx = activeMCtx();
       if (!Api.stories || !Api.stories.GetAllStories) return { ok: true, peers: [] };
       const res = await ctx.client.invoke(new Api.stories.GetAllStories({ hidden: false }));
-      for (const u of res.users || []) { const pid = String(getPeerId(u)); ctx.entities.set(pid, u); ctx.titles.set(pid, userName(u)); }
-      for (const c of res.chats || []) { const pid = String(getPeerId(c)); ctx.entities.set(pid, c); ctx.titles.set(pid, c.title || 'Chat'); }
+      registerStoryEntities(ctx, res.users, res.chats);
       const peers = [];
       for (const ps of res.peerStories || []) {
         const peerId = String(getPeerId(ps.peer));
@@ -782,39 +1410,56 @@
             date: (s.date || 0) * 1000,
             caption: s.caption || '',
             out: !!s.out,
+            sentReaction: mapSentReaction(s.sentReaction),
             hasViewers: !!(s.views && s.views.hasViewers),
             viewsCount: (s.views && s.views.viewsCount) || 0,
+            forwardsCount: (s.views && s.views.forwardsCount) || 0,
             reactionsCount: (s.views && s.views.reactionsCount) || 0,
           })),
         });
       }
       return { ok: true, peers };
     },
-    'tg:stories-peer': async ({ peerId }) => {
+    'tg:stories-peer': async ({ peerId, pinned = false }) => {
       const { Api, getPeerId } = getVendor();
       const ctx = activeMCtx();
-      const ent = ctx.entities.get(String(peerId)) || await ctx.client.getEntity(peerId);
+      const ent = await resolveEntity(ctx, peerId);
       const inputPeer = await ctx.client.getInputEntity(ent);
-      const res = await ctx.client.invoke(new Api.stories.GetPeerStories({ peer: inputPeer }));
-      const ps = res && res.stories;
       const canonId = String(getPeerId(ent));
       if (!ctx.storiesByPeer.has(canonId)) ctx.storiesByPeer.set(canonId, new Map());
-      const items = ((ps && ps.stories) || []).filter((s) => s instanceof Api.StoryItem).map((s) => {
+      let maxReadId = 0;
+      let rawList = [];
+      if (!pinned) {
+        const res = await ctx.client.invoke(new Api.stories.GetPeerStories({ peer: inputPeer }));
+        registerStoryEntities(ctx, res && res.users, res && res.chats);
+        const ps = res && res.stories;
+        maxReadId = (ps && ps.maxReadId) || 0;
+        rawList = (ps && ps.stories) || [];
+      }
+      if (pinned || !rawList.length) {
+        const resP = await ctx.client.invoke(new Api.stories.GetPinnedStories({ peer: inputPeer, offsetId: 0, limit: 40 }));
+        registerStoryEntities(ctx, resP && resP.users, resP && resP.chats);
+        rawList = (resP && resP.stories) || [];
+      }
+      const items = rawList.filter((s) => s instanceof Api.StoryItem).map((s) => {
         ctx.storiesByPeer.get(canonId).set(s.id, s);
         return {
           id: s.id,
           date: (s.date || 0) * 1000,
           caption: s.caption || '',
+          pinned: !!s.pinned,
           out: !!s.out,
+          sentReaction: mapSentReaction(s.sentReaction),
           hasViewers: !!(s.views && s.views.hasViewers),
           viewsCount: (s.views && s.views.viewsCount) || 0,
+          forwardsCount: (s.views && s.views.forwardsCount) || 0,
           reactionsCount: (s.views && s.views.reactionsCount) || 0,
         };
       });
       return {
         ok: true,
         peer: { id: canonId, title: userName(ent) || ent.title || 'Story', isSelf: !!ent.self, premium: !!ent.premium },
-        maxReadId: (ps && ps.maxReadId) || 0,
+        maxReadId,
         stories: items,
       };
     },
@@ -824,18 +1469,38 @@
       const raw = ctx.storiesByPeer.get(String(peerId)) && ctx.storiesByPeer.get(String(peerId)).get(Number(storyId));
       if (!raw || !raw.media) return { ok: false, error: 'Story media unavailable' };
       const isVid = raw.media instanceof Api.MessageMediaDocument && ((raw.media.document && raw.media.document.mimeType) || '').startsWith('video/');
-      const url = await downloadAsDataUrl(ctx, raw.media, isVid ? 'video/mp4' : 'image/jpeg');
+      const { url } = await downloadAsDataUrl(ctx, raw.media, isVid ? 'video/mp4' : 'image/jpeg');
       return { ok: true, mediaType: isVid ? 'video' : 'photo', url };
     },
-    'tg:story-views': async ({ peerId, storyId, offset = '', limit = 50, q = '', justContacts = false, reactionsFirst = true, forwardsFirst = false }) => {
-      const { Api, getPeerId } = getVendor();
+    'tg:story-read': async ({ peerId, maxId, force = false }) => {
+      const { Api } = getVendor();
       const ctx = activeMCtx();
-      const ent = peerId ? (ctx.entities.get(String(peerId)) || await ctx.client.getEntity(peerId)) : await ctx.client.getMe();
+      if (!localSettings.sendReadReceipts && !force) return { ok: true, marked: false, stealth: true };
+      const inputPeer = await ctx.client.getInputEntity(await resolveEntity(ctx, peerId));
+      await ctx.client.invoke(new Api.stories.ReadStories({ peer: inputPeer, maxId: Number(maxId) }));
+      return { ok: true, marked: true, stealth: false };
+    },
+    'tg:story-react': async ({ peerId, storyId, key }) => {
+      const { Api, bigInt } = getVendor();
+      const ctx = activeMCtx();
+      const inputPeer = await ctx.client.getInputEntity(await resolveEntity(ctx, peerId));
+      const reaction = !key
+        ? new Api.ReactionEmpty()
+        : String(key).startsWith('doc:')
+          ? new Api.ReactionCustomEmoji({ documentId: bigInt(String(key).slice(4)) })
+          : new Api.ReactionEmoji({ emoticon: String(key) });
+      await ctx.client.invoke(new Api.stories.SendReaction({ peer: inputPeer, storyId: Number(storyId), reaction, addToRecent: true }));
+      return { ok: true, sentReaction: mapSentReaction(reaction) };
+    },
+    'tg:story-views': async ({ peerId, storyId, offset = '', limit = 50, q = '', justContacts = false, reactionsFirst = true, forwardsFirst = false }) => {
+      const { Api } = getVendor();
+      const ctx = activeMCtx();
+      const ent = peerId ? await resolveEntity(ctx, peerId) : await ctx.client.getMe();
       const inputPeer = await ctx.client.getInputEntity(ent);
       const args = { peer: inputPeer, id: Number(storyId), offset: String(offset || ''), limit: Number(limit) || 50, justContacts: !!justContacts, reactionsFirst: !!reactionsFirst, forwardsFirst: !!forwardsFirst };
       if (q && String(q).trim()) args.q = String(q).trim();
       const res = await ctx.client.invoke(new Api.stories.GetStoryViewsList(args));
-      for (const u of res.users || []) { const pid = String(getPeerId(u)); ctx.entities.set(pid, u); ctx.titles.set(pid, userName(u)); }
+      registerStoryEntities(ctx, res && res.users, res && res.chats);
       const items = (res.views || []).filter((v) => v instanceof Api.StoryView).map((v) => {
         const uid = String(v.userId);
         const u = ctx.entities.get(uid);
@@ -843,17 +1508,19 @@
           kind: 'view',
           userId: uid,
           title: userName(u) || ctx.titles.get(uid) || `User ${uid}`,
-          username: (u && u.username) || '',
+          username: activeUsername(u),
           premium: !!(u && u.premium),
           date: (v.date || 0) * 1000,
-          reaction: v.reaction && v.reaction.emoticon ? { emoji: v.reaction.emoticon, key: v.reaction.emoticon } : null,
+          reaction: mapSentReaction(v.reaction),
         };
       });
       return { ok: true, count: res.count || items.length, viewsCount: res.viewsCount || 0, forwardsCount: res.forwardsCount || 0, reactionsCount: res.reactionsCount || 0, nextOffset: res.nextOffset || '', items };
     },
-    'tg:content-settings-get': async () => ({ ok: true, sensitiveEnabled: false, sensitiveCanChange: false }),
-    'tg:global-privacy-get': async () => ({ ok: true, keepArchivedUnmuted: false, archiveAndMuteNewNoncontactPeers: false }),
-    'tg:reactions-available': async () => ({ ok: true, reactions: ['\u2764\uFE0F', '\uD83D\uDD25', '\uD83D\uDC4D', '\uD83C\uDF89', '\uD83D\uDE02'].map((emoji) => ({ emoji, premium: false })) }),
+    'tg:clear-cache': async () => {
+      const ctx = mSessions.get(mStore.activeId);
+      if (ctx) { ctx.mediaUrls.clear(); ctx.emojiMediaCache.clear(); }
+      return { ok: true };
+    },
     'update:info': async () => ({
       ok: true,
       version: APP_VERSION,
@@ -876,7 +1543,6 @@
   };
 
   async function dispatch(channel, data) {
-    // Update & local window handlers always work locally on mobile
     if (channel.startsWith('win:')) return { ok: true, maximized: false };
     if (channel === 'open-external' && data && data.url) { window.open(data.url, '_blank'); return { ok: true }; }
     if (channel === 'update:info' || channel === 'update:check' || channel === 'update:install') {
@@ -889,7 +1555,7 @@
         return await rpcDesktop(channel, data, channel === 'auth:restore' ? 5000 : 18000);
       } catch (e) {
         if (channel !== 'auth:restore' && desktopReachable) {
-          return { ok: false, error: e.message || String(e) };
+          return { ok: false, error: errMsg(e) };
         }
       }
     }
@@ -898,10 +1564,10 @@
       try {
         return await standaloneHandlers[channel](data || {});
       } catch (e) {
-        return { ok: false, error: e.errorMessage || e.message || String(e) };
+        return { ok: false, error: errMsg(e) };
       }
     }
-    return { ok: false, error: `Unsupported in standalone mobile mode: ${channel} (connect to Desktop Sync for full access)` };
+    return { ok: false, error: `Unsupported on standalone mobile: ${channel}` };
   }
 
   const call = (ch) => (data) => dispatch(ch, data);
@@ -941,8 +1607,8 @@
     sharedMedia: call('tg:shared-media'),
     commonChats: call('tg:common-chats'),
     download: call('tg:download'),
-    downloadChatMedia: call('tg:download-chat-media'),
-    downloadCancel: call('tg:download-cancel'),
+    downloadChatMedia: async () => ({ ok: false, error: 'Use single media download or Desktop Sync on mobile' }),
+    downloadCancel: async () => ({ ok: true }),
     onDownloadProgress: on('tg:download-progress'),
     contentSettingsGet: call('tg:content-settings-get'),
     contentSettingsSet: call('tg:content-settings-set'),
@@ -983,8 +1649,8 @@
     openExternal: call('open-external'),
     updateInfo: call('update:info'),
     updateCheck: call('update:check'),
-    updateDownload: call('update:download'),
-    updatePickFile: call('update:pick-file'),
+    updateDownload: async () => ({ ok: false, error: 'Use Check + Install & Restart for mobile OTA updates' }),
+    updatePickFile: async () => ({ ok: false, error: 'Not applicable on mobile' }),
     updateInstall: call('update:install'),
     onUpdateProgress: on('update:progress'),
     mobileSyncInfo: async () => ({ ok: false }),
@@ -1000,7 +1666,6 @@
     onEdited: on('tg:edited'),
   };
 
-  // ---------- Wire Mobile UI Controls & Background OTA ----------
   function initMobileUi() {
     document.body.classList.add('is-mobile');
     const pairCard = document.getElementById('mobile-pair-card');

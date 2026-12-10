@@ -1288,7 +1288,7 @@ function messageEl(m, chat, readonly) {
         d.append(holder);
         if (!m.deleted && chat) loadPhoto(chat.id, m, holder);
       }
-    } else if (t === 'sticker' && !m.deleted && chat && state.stream.baseUrl) {
+    } else if (t === 'sticker' && !m.deleted && chat) {
       const wrap = el('div', 'sticker-wrap' + (m.media.spoiler ? ' is-spoiler' : ''));
       const mime = (m.media.mime || '').toLowerCase();
       const fname = (m.media.name || '').toLowerCase();
@@ -1303,7 +1303,31 @@ function messageEl(m, chat, readonly) {
         return fb;
       };
       let mediaNode;
-      if (isWebm) {
+      if (!state.stream.baseUrl) {
+        const makeStickerImg = (url) => {
+          const img = el('img', 'sticker-media');
+          img.decoding = 'async';
+          img.alt = m.media.emoji || 'Sticker';
+          img.src = url;
+          img.addEventListener('error', () => img.replaceWith(makeFallback()), { once: true });
+          return img;
+        };
+        const key = accMsgKey(chat.id, m.id) + ':stk';
+        const reqAcc = state.activeAccountId;
+        if (photoCache.has(key)) {
+          mediaNode = makeStickerImg(photoCache.get(key));
+        } else {
+          mediaNode = makeFallback();
+          enqueue(async () => {
+            if (state.activeAccountId !== reqAcc) return;
+            const r = await window.tg.photo({ chatId: chat.id, id: m.id, thumb: isTgs || isWebm });
+            if (r && r.ok && r.url) {
+              photoCache.set(key, r.url);
+              mediaNode.replaceWith(makeStickerImg(r.url));
+            }
+          });
+        }
+      } else if (isWebm) {
         const vid = document.createElement('video');
         vid.className = 'sticker-media';
         vid.src = streamUrl(chat.id, m.id);
