@@ -9,7 +9,7 @@
   "scripts": {
     "start": "electron .",
     "mobile:sync": "node scripts/build-mobile-web.js",
-    "dist": "electron-builder --win --x64 && node scripts/build-mobile-web.js"
+    "dist": "electron-builder --win --x64 --publish never && node scripts/build-mobile-web.js"
   },
   "dependencies": {
     "qrcode": "^1.5.4",

@@ -30,11 +30,7 @@ jobs:
         shell: pwsh
         run: |
           if (-not (Test-Path "config.json")) {
-            if ($env:TG_API_ID -and $env:TG_API_HASH) {
-              @{ apiId = [int]$env:TG_API_ID; apiHash = $env:TG_API_HASH } | ConvertTo-Json | Set-Content -Path "config.json" -Encoding UTF8
-            } else {
-              "{}" | Set-Content -Path "config.json" -Encoding UTF8
-            }
+            [System.IO.File]::WriteAllText((Join-Path (Get-Location) "config.json"), "{}")
           }
       - run: npm run dist
       - uses: actions/upload-artifact@v4
@@ -54,11 +50,10 @@ jobs:
         with:
           node-version: '22'
           cache: 'npm'
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
-          java-version: '21'
-      - uses: android-actions/setup-android@v3
+          java-version: '17'
       - run: npm ci
       - run: npm run mobile:sync
       - name: Build Signed Release APK
