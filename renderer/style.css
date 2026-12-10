@@ -313,7 +313,7 @@ body.light #translate-chat-btn .fa-sharp-duotone {
   position: fixed;
   inset: 36px 0 0 0;
   display: flex;
-  align-items: center;
+  align-items: safe center;
   justify-content: center;
   background: var(--bg);
   overflow-y: auto;
@@ -327,9 +327,10 @@ body.light #translate-chat-btn .fa-sharp-duotone {
   position: relative;
   width: 396px;
   max-width: 95vw;
+  margin: auto;
   background: var(--card);
   border: 1px solid var(--line);
-  padding: 26px 28px;
+  padding: 24px 24px;
   border-radius: var(--radius-lg);
   box-shadow: 0 18px 48px rgba(0, 0, 0, 0.38);
   text-align: center;
@@ -3465,6 +3466,21 @@ body.is-mobile #main {
 }
 
 @media (max-width: 780px) {
+  .screen {
+    align-items: flex-start;
+    padding: 12px 10px 24px;
+  }
+  .card {
+    padding: 18px 16px;
+  }
+  #qr-box {
+    width: 204px;
+    height: 204px;
+  }
+  #qr-img {
+    width: 184px;
+    height: 184px;
+  }
   #main {
     flex-direction: column;
     padding: 0 6px calc(6px + env(safe-area-inset-bottom, 0px));

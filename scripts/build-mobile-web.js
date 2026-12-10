@@ -30,16 +30,33 @@ async function main() {
   fs.mkdirSync(wwwDir, { recursive: true });
   fs.mkdirSync(distDir, { recursive: true });
 
-  // 1) Bundle GramJS + QRCode browser vendor bundle
+  // 1) Bundle GramJS + QRCode browser vendor bundle (iOS 15.8 / Android safe: no regex lookbehind, target ios14)
   const empty = path.join(ROOT, 'mobile', 'src', 'empty-shim.js');
+  const globalsInject = path.join(ROOT, 'mobile', 'src', 'vendor-globals.js');
+  const ios15PatchPlugin = {
+    name: 'ios15-regex-patch',
+    setup(build) {
+      build.onLoad({ filter: /markdownv2\.js$/ }, (args) => {
+        let contents = fs.readFileSync(args.path, 'utf8');
+        contents = contents.split("message = message.replace(/(?<!\\!)\\[([^\\]]+)\\]\\(([^)]+)\\)/g, '<a href=\"$2\">$1</a>');")
+          .join("message = message.replace(/(^|[^!])\\[([^\\]]+)\\]\\(([^)]+)\\)/g, '$1<a href=\"$3\">$2</a>');");
+        if (/\(\?<[=!]/.test(contents)) {
+          throw new Error('Failed to patch regex lookbehind in ' + args.path);
+        }
+        return { contents, loader: 'js' };
+      });
+    },
+  };
   await esbuild.build({
     entryPoints: [path.join(ROOT, 'mobile', 'src', 'vendor-entry.js')],
     bundle: true,
     outfile: path.join(wwwDir, 'vendor-tg.js'),
     platform: 'browser',
-    target: ['es2020'],
+    target: ['ios15', 'chrome90'],
     format: 'iife',
     minify: true,
+    inject: [globalsInject],
+    plugins: [ios15PatchPlugin],
     define: {
       'global': 'globalThis',
       'process.env.NODE_ENV': '"production"',

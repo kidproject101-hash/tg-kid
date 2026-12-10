@@ -1,7 +1,7 @@
 {
   "name": "tg-kid",
   "productName": "TG-KID",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "TG-KID - Telegram desktop client to log in and read chats",
   "main": "main.js",
   "author": "TG-KID",
