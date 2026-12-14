@@ -187,6 +187,13 @@ button, select { cursor: pointer; }
   align-items: center;
   justify-content: center;
 }
+.tb-emblem img {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  object-fit: cover;
+  display: block;
+}
 .tb-title {
   font-family: var(--font-display);
   font-weight: 700;
@@ -366,6 +373,14 @@ body.light #translate-chat-btn .fa-sharp-duotone {
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
+}
+.logo img {
+  width: 50px;
+  height: 50px;
+  border-radius: 12px;
+  object-fit: cover;
+  display: block;
 }
 .card h1, .modal-title, #chat-title, .pf-name, .empty-title {
   font-family: var(--font-display);
@@ -2183,6 +2198,40 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
   background: var(--pillmine);
   border-color: var(--accent);
   color: var(--accent);
+}
+.set-app-icon-cards {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.app-icon-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px 5px 6px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--input);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color .14s, background .14s, transform .12s;
+}
+.app-icon-card img {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  object-fit: cover;
+  display: block;
+}
+.app-icon-card:hover { background: var(--hover); }
+.app-icon-card.active {
+  background: var(--pillmine);
+  border-color: var(--accent);
+  color: var(--accent);
+  box-shadow: 0 0 0 1px rgba(45, 212, 191, 0.25);
 }
 .set-profile-card {
   display: flex;

@@ -109,6 +109,15 @@ async function main() {
   fs.writeFileSync(path.join(wwwDir, 'mobile-bridge.js'), bridgeJs, 'utf8');
   fs.writeFileSync(path.join(wwwDir, 'renderer.js'), rendererJs, 'utf8');
 
+  const iconsSrcDir = path.join(rDir, 'icons');
+  const iconsDstDir = path.join(wwwDir, 'icons');
+  if (fs.existsSync(iconsSrcDir)) {
+    fs.mkdirSync(iconsDstDir, { recursive: true });
+    for (const f of fs.readdirSync(iconsSrcDir)) {
+      if (f.endsWith('.png')) fs.copyFileSync(path.join(iconsSrcDir, f), path.join(iconsDstDir, f));
+    }
+  }
+
   // 3) Write OTA Boot Loader (loads cached OTA update if newer than bundled APK/IPA!)
   const otaBootJs = `// TG-KID Mobile OTA Hot-Update Bootloader
 (function () {
