@@ -5,7 +5,7 @@
   if (window.tg && !window.__TGKID_FORCE_MOBILE__) return;
 
   const BUILTIN_CREDS = { apiId: 35407289, apiHash: '07f5a24887cfd2056572ea3141afbd68' };
-  const APP_VERSION = window.__TGKID_BUNDLED_VERSION__ || '1.0.4';
+  const APP_VERSION = window.__TGKID_BUNDLED_VERSION__ || '1.0.5';
   const CURRENT_HASH = window.__TGKID_ACTIVE_HASH__ || APP_VERSION;
 
   const listeners = new Map();
@@ -92,6 +92,48 @@
       }
     } catch {}
   }
+
+  window.__tgkidMobileNotify = {
+    requestPermission: function () {
+      try {
+        if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.tgkidNotify) {
+          window.webkit.messageHandlers.tgkidNotify.postMessage({ action: 'request' });
+        }
+      } catch {}
+      try {
+        if (window.TGKidAndroidNotify && typeof window.TGKidAndroidNotify.requestPermission === 'function') {
+          window.TGKidAndroidNotify.requestPermission();
+        }
+      } catch {}
+    },
+    show: function (opts) {
+      const p = opts || {};
+      const title = String(p.title || 'TG-KID');
+      const body = String(p.body || 'New message');
+      const chatId = String(p.chatId || '');
+      const sound = !!p.sound;
+      try {
+        if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.tgkidNotify) {
+          window.webkit.messageHandlers.tgkidNotify.postMessage({ action: 'show', title, body, chatId, sound });
+          return true;
+        }
+      } catch {}
+      try {
+        if (window.TGKidAndroidNotify && typeof window.TGKidAndroidNotify.show === 'function') {
+          window.TGKidAndroidNotify.show(title, body, chatId, sound);
+          return true;
+        }
+      } catch {}
+      return false;
+    },
+    setBadge: function (count) {
+      try {
+        if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.tgkidNotify) {
+          window.webkit.messageHandlers.tgkidNotify.postMessage({ action: 'badge', count: Number(count) || 0 });
+        }
+      } catch {}
+    },
+  };
 
   // ---------- OTA Auto-Updater (Desktop Host + GitHub Release / Feed URL) ----------
   let pendingOtaBundle = null;

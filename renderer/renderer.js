@@ -820,6 +820,9 @@ async function enterMain(me, accounts, activeId) {
   loadGlobalPrivacySettings();
   await Promise.all([loadChats(), loadFolders()]);
   loadStories();
+  if (state.settings.notifications && window.__tgkidMobileNotify) {
+    window.__tgkidMobileNotify.requestPermission();
+  }
 }
 
 function chatMatchesFolder(c, f) {
@@ -1039,6 +1042,10 @@ function renderChats() {
       ul.append(stateMsg(q ? 'magnifying-glass' : 'folder-open', q ? 'No chats match your search' : 'No chats in this folder'));
     }
     return;
+  }
+  if (state.chats.length && window.__tgkidMobileNotify && typeof window.__tgkidMobileNotify.setBadge === 'function') {
+    const unreadChats = state.chats.filter((x) => !x.archived && x.unread > 0).length;
+    window.__tgkidMobileNotify.setBadge(unreadChats);
   }
   const storyMap = new Map(state.stories.map((p) => [p.id, p]));
   for (const c of filtered) {
@@ -2891,21 +2898,32 @@ window.tg.onNewMessage(({ accountId, chatId, message }) => {
 
   const mutedOrTucked = c && (c.muted || c.archived);
   if (!message.out && !mutedOrTucked && (document.hidden || !state.active || state.active.id !== chatId)) {
-    if (state.settings.notifications && typeof Notification !== 'undefined') {
-      const showNotif = () => {
-        const title = c ? c.title : (message.sender || 'New message');
-        const body = previewText(message) || 'New message';
-        const n = new Notification(title, { body, silent: !state.settings.notifSound });
-        if (c) n.onclick = () => openChat(c);
-      };
-      if (Notification.permission === 'granted') showNotif();
-      else if (Notification.permission !== 'denied') {
-        Notification.requestPermission().then((p) => { if (p === 'granted') showNotif(); });
+    if (state.settings.notifications) {
+      const title = c ? c.title : (message.sender || 'New message');
+      const body = previewText(message) || 'New message';
+      if (window.__tgkidMobileNotify && window.__tgkidMobileNotify.show({ title, body, chatId, sound: !!state.settings.notifSound })) {
+        // Delivered via native iOS UNUserNotificationCenter / Android NotificationManager
+      } else if (typeof Notification !== 'undefined') {
+        const showNotif = () => {
+          const n = new Notification(title, { body, silent: !state.settings.notifSound });
+          if (c) n.onclick = () => openChat(c);
+        };
+        if (Notification.permission === 'granted') showNotif();
+        else if (Notification.permission !== 'denied') {
+          Notification.requestPermission().then((p) => { if (p === 'granted') showNotif(); });
+        }
       }
     }
     if (state.settings.notifSound) playNotifChime();
   }
 });
+
+window.__tgkidOpenChat = (chatId) => {
+  const id = String(chatId || '');
+  if (!id) return;
+  const c = state.chats.find((x) => x.id === id);
+  if (c) openChat(c);
+};
 
 function playNotifChime() {
   try {
@@ -3295,6 +3313,13 @@ const bindSettingCheck = (id, key, reloadChat = false) => {
   });
 };
 bindSettingCheck('set-notifs', 'notifications');
+if ($('set-notifs')) {
+  $('set-notifs').addEventListener('change', (e) => {
+    if (e.target.checked && window.__tgkidMobileNotify) {
+      window.__tgkidMobileNotify.requestPermission();
+    }
+  });
+}
 bindSettingCheck('set-notif-sound', 'notifSound');
 bindSettingCheck('set-stream-videos', 'streamVideos', true);
 bindSettingCheck('set-autoplay-gifs', 'autoplayGifs', true);
