@@ -5,7 +5,6 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
-import android.content.ComponentName;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Build;
@@ -25,13 +24,6 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
         ensureNotifChannels();
         if (getBridge() != null && getBridge().getWebView() != null) {
-            getBridge().getWebView().addJavascriptInterface(new Object() {
-                @JavascriptInterface
-                public void setIcon(final String key) {
-                    runOnUiThread(() -> applyLauncherIcon(key));
-                }
-            }, "TGKidAndroidIcon");
-
             getBridge().getWebView().addJavascriptInterface(new Object() {
                 @JavascriptInterface
                 public void requestPermission() {
@@ -117,28 +109,6 @@ public class MainActivity extends BridgeActivity {
                 b.setDefaults(Notification.DEFAULT_SOUND | Notification.DEFAULT_VIBRATE);
             }
             nm.notify(reqId, b.build());
-        } catch (Throwable ignored) {}
-    }
-
-    private void applyLauncherIcon(String key) {
-        try {
-            boolean useAlt = "icon".equals(key);
-            PackageManager pm = getApplicationContext().getPackageManager();
-            String pkg = getApplicationContext().getPackageName();
-            ComponentName logoComp = new ComponentName(pkg, pkg + ".MainActivityLogo");
-            ComponentName altComp = new ComponentName(pkg, pkg + ".MainActivityIcon");
-            int logoState = useAlt
-                ? PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-                : PackageManager.COMPONENT_ENABLED_STATE_ENABLED;
-            int altState = useAlt
-                ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-                : PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
-            if (pm.getComponentEnabledSetting(logoComp) != logoState) {
-                pm.setComponentEnabledSetting(logoComp, logoState, PackageManager.DONT_KILL_APP);
-            }
-            if (pm.getComponentEnabledSetting(altComp) != altState) {
-                pm.setComponentEnabledSetting(altComp, altState, PackageManager.DONT_KILL_APP);
-            }
         } catch (Throwable ignored) {}
     }
 }

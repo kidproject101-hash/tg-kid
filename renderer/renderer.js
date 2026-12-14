@@ -38,7 +38,6 @@ const state = {
     bubbleShape: 'tail',
     density: 'cozy',
     wallpaper: 'dots',
-    appIcon: 'logo',
   },
   settingsCat: 'all',
   update: {
@@ -3064,21 +3063,12 @@ function applyAppearance(s) {
   const bubbles = s.bubbleShape === 'card' ? 'card' : 'tail';
   const density = s.density === 'compact' ? 'compact' : 'cozy';
   const wallpaper = ['dots', 'clouds', 'minimal'].includes(s.wallpaper) ? s.wallpaper : 'dots';
-  const appIcon = s.appIcon === 'icon' ? 'icon' : 'logo';
 
   document.body.dataset.accent = accent;
   document.body.dataset.bubbles = bubbles;
   document.body.dataset.density = density;
   document.body.dataset.wallpaper = wallpaper;
-  document.body.dataset.appIcon = appIcon;
   document.body.classList.toggle('compact-sidebar', !!s.compactSidebar);
-
-  const iconSrc = `icons/${appIcon}.png`;
-  if ($('tb-emblem-img')) $('tb-emblem-img').src = iconSrc;
-  if ($('login-logo-img')) $('login-logo-img').src = iconSrc;
-  for (const card of document.querySelectorAll('#set-app-icon-cards .app-icon-card')) {
-    card.classList.toggle('active', card.dataset.icon === appIcon);
-  }
 
   for (const sw of document.querySelectorAll('#tb-swatches .tb-swatch')) {
     sw.classList.toggle('active', sw.dataset.accent === accent);
@@ -3245,16 +3235,6 @@ if ($('set-accent-pills')) {
   $('set-accent-pills').addEventListener('click', (e) => {
     const pill = e.target.closest('.accent-pill');
     if (pill && pill.dataset.accent) setAccentPreset(pill.dataset.accent);
-  });
-}
-if ($('set-app-icon-cards')) {
-  $('set-app-icon-cards').addEventListener('click', async (e) => {
-    const card = e.target.closest('.app-icon-card');
-    if (!card || !card.dataset.icon) return;
-    const key = card.dataset.icon === 'icon' ? 'icon' : 'logo';
-    const saved = await window.tg.setSettings({ appIcon: key });
-    applyClientSettings(saved);
-    toast(key === 'icon' ? 'Switched icon to Classic Plane' : 'Switched icon to TG-KID', 'success');
   });
 }
 if ($('set-bubble-shape')) {

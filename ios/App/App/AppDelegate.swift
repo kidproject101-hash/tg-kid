@@ -13,9 +13,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate, WKScriptMessageHandler, U
         if bridgesAttached { return }
         if let vc = window?.rootViewController as? CAPBridgeViewController,
            let wv = vc.webView {
-            let ucc = wv.configuration.userContentController
-            ucc.add(self, name: "tgkidIcon")
-            ucc.add(self, name: "tgkidNotify")
+            wv.configuration.userContentController.add(self, name: "tgkidNotify")
             bridgesAttached = true
         }
     }
@@ -39,45 +37,33 @@ class AppDelegate: UIResponder, UIApplicationDelegate, WKScriptMessageHandler, U
     func applicationWillTerminate(_ application: UIApplication) {}
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-        if message.name == "tgkidIcon" {
-            let key = (message.body as? String) ?? "logo"
+        guard message.name == "tgkidNotify",
+              let dict = message.body as? [String: Any],
+              let action = dict["action"] as? String else { return }
+        let center = UNUserNotificationCenter.current()
+        if action == "request" {
+            center.requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
+        } else if action == "badge" {
+            let count = max(0, (dict["count"] as? Int) ?? 0)
             DispatchQueue.main.async {
-                guard UIApplication.shared.supportsAlternateIcons else { return }
-                let target: String? = (key == "icon") ? "AppIconAlt" : nil
-                if UIApplication.shared.alternateIconName != target {
-                    UIApplication.shared.setAlternateIconName(target, completionHandler: nil)
-                }
+                UIApplication.shared.applicationIconBadgeNumber = count
             }
-            return
-        }
-        if message.name == "tgkidNotify" {
-            guard let dict = message.body as? [String: Any],
-                  let action = dict["action"] as? String else { return }
-            let center = UNUserNotificationCenter.current()
-            if action == "request" {
-                center.requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
-            } else if action == "badge" {
-                let count = max(0, (dict["count"] as? Int) ?? 0)
-                DispatchQueue.main.async {
-                    UIApplication.shared.applicationIconBadgeNumber = count
-                }
-            } else if action == "show" {
-                let title = (dict["title"] as? String) ?? "TG-KID"
-                let body = (dict["body"] as? String) ?? "New message"
-                let chatId = (dict["chatId"] as? String) ?? ""
-                let sound = (dict["sound"] as? Bool) ?? false
-                let content = UNMutableNotificationContent()
-                content.title = title
-                content.body = body
-                if sound { content.sound = .default }
-                if !chatId.isEmpty { content.userInfo = ["chatId": chatId] }
-                let req = UNNotificationRequest(
-                    identifier: "tgkid-\(chatId)-\(Int(Date().timeIntervalSince1970 * 1000))",
-                    content: content,
-                    trigger: nil
-                )
-                center.add(req, withCompletionHandler: nil)
-            }
+        } else if action == "show" {
+            let title = (dict["title"] as? String) ?? "TG-KID"
+            let body = (dict["body"] as? String) ?? "New message"
+            let chatId = (dict["chatId"] as? String) ?? ""
+            let sound = (dict["sound"] as? Bool) ?? false
+            let content = UNMutableNotificationContent()
+            content.title = title
+            content.body = body
+            if sound { content.sound = .default }
+            if !chatId.isEmpty { content.userInfo = ["chatId": chatId] }
+            let req = UNNotificationRequest(
+                identifier: "tgkid-\(chatId)-\(Int(Date().timeIntervalSince1970 * 1000))",
+                content: content,
+                trigger: nil
+            )
+            center.add(req, withCompletionHandler: nil)
         }
     }
 

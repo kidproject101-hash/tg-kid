@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, safeStorage, shell, dialog, nativeImage } = require('electron');
+const { app, BrowserWindow, ipcMain, safeStorage, shell, dialog } = require('electron');
 const ipcRegistry = new Map();
 const origIpcHandle = ipcMain.handle.bind(ipcMain);
 ipcMain.handle = (channel, fn) => {
@@ -98,7 +98,6 @@ let settings = {
   bubbleShape: 'tail',
   density: 'cozy',
   wallpaper: 'dots',
-  appIcon: 'logo',
   mobileSyncEnabled: false,
   mobileSyncPort: 47820,
   mobileSyncToken: '',
@@ -942,26 +941,12 @@ function friendlyAuthError(e) {
   return errMsg(e);
 }
 
-function resolveAppIconPath(key) {
-  const file = key === 'icon' ? 'icon.ico' : 'logo.ico';
-  const candidate = path.join(__dirname, 'src', 'logo', file);
-  return fs.existsSync(candidate) ? candidate : path.join(__dirname, 'src', 'logo', 'logo.ico');
-}
-function applyDesktopIcon(key) {
-  if (!win || win.isDestroyed()) return;
-  try {
-    const img = nativeImage.createFromPath(resolveAppIconPath(key));
-    if (img && !img.isEmpty()) win.setIcon(img);
-  } catch { /* ignore */ }
-}
-
 // ---------- IPC: settings ----------
 ipcMain.handle('settings:get', () => settings);
 ipcMain.handle('settings:set', (_e, patch) => {
   settings = { ...settings, ...patch };
   saveSettings();
   if (patch && patch.uiScale !== undefined) applyUiScale();
-  if (patch && patch.appIcon !== undefined) applyDesktopIcon(settings.appIcon);
   return settings;
 });
 
@@ -4215,7 +4200,7 @@ function createWindow() {
     minWidth: 860,
     minHeight: 520,
     title: 'TG-KID',
-    icon: resolveAppIconPath(settings.appIcon),
+    icon: path.join(__dirname, 'src', 'logo', 'logo.ico'),
     backgroundColor: '#0f131d',
     frame: false,
     autoHideMenuBar: true,

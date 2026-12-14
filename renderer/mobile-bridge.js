@@ -5,7 +5,7 @@
   if (window.tg && !window.__TGKID_FORCE_MOBILE__) return;
 
   const BUILTIN_CREDS = { apiId: 35407289, apiHash: '07f5a24887cfd2056572ea3141afbd68' };
-  const APP_VERSION = window.__TGKID_BUNDLED_VERSION__ || '1.0.5';
+  const APP_VERSION = window.__TGKID_BUNDLED_VERSION__ || '1.0.6';
   const CURRENT_HASH = window.__TGKID_ACTIVE_HASH__ || APP_VERSION;
 
   const listeners = new Map();
@@ -72,26 +72,11 @@
     bubbleShape: 'tail',
     density: 'cozy',
     wallpaper: 'dots',
-    appIcon: 'logo',
   };
   try {
     localSettings = { ...localSettings, ...JSON.parse(localStorage.getItem('tgkid-m-settings') || '{}') };
   } catch { /* defaults */ }
   const saveLocalSettings = () => localStorage.setItem('tgkid-m-settings', JSON.stringify(localSettings));
-
-  function applyMobileNativeIcon(key) {
-    const k = key === 'icon' ? 'icon' : 'logo';
-    try {
-      if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.tgkidIcon) {
-        window.webkit.messageHandlers.tgkidIcon.postMessage(k);
-      }
-    } catch {}
-    try {
-      if (window.TGKidAndroidIcon && typeof window.TGKidAndroidIcon.setIcon === 'function') {
-        window.TGKidAndroidIcon.setIcon(k);
-      }
-    } catch {}
-  }
 
   window.__tgkidMobileNotify = {
     requestPermission: function () {
@@ -707,7 +692,6 @@
     'settings:set': async (patch) => {
       localSettings = { ...localSettings, ...(patch || {}) };
       saveLocalSettings();
-      if (patch && patch.appIcon !== undefined) applyMobileNativeIcon(localSettings.appIcon);
       return localSettings;
     },
     'tg:stream-info': async () => ({ ok: false, baseUrl: '', token: '' }),
