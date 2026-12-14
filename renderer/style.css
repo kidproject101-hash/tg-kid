@@ -3476,15 +3476,84 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
   font-size: 12px;
 }
 
+.mobile-only-btn { display: none; }
+.set-accounts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.set-accounts-list:empty { display: none; }
+.set-acc-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--input);
+  color: var(--text);
+  text-align: left;
+  transition: background .14s, border-color .14s;
+}
+.set-acc-row:hover { background: var(--hover); }
+.set-acc-row.active {
+  background: var(--pillmine);
+  border-color: var(--accent);
+}
+.set-acc-row .avatar { width: 34px; height: 34px; font-size: 13px; flex: none; }
+.set-acc-meta { min-width: 0; }
+.set-acc-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.set-acc-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.set-acc-pill {
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--side);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+.set-acc-pill.active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 /* Native Mobile (Android .apk & iOS .ipa) Responsive Layout */
 @keyframes sheetUp {
   from { opacity: 0; transform: translateY(28px); }
   to { opacity: 1; transform: translateY(0); }
 }
+body.is-mobile .mobile-only-btn {
+  display: inline-flex;
+  flex: none;
+}
 body.is-mobile .tb-win-btns,
 body.is-mobile #upd-pick-file-btn,
 body.is-mobile #msync-desktop-card,
-body.is-mobile #tb-mode-pill {
+body.is-mobile #tb-mode-pill,
+body.is-mobile #tb-swatches,
+body.is-mobile #tb-theme-btn,
+body.is-mobile #stealth-pill,
+body.is-mobile #stories-refresh-btn,
+body.is-mobile #account-rail,
+body.is-mobile #add-acc-btn,
+body.is-mobile #manage-acc-btn,
+body.is-mobile #archive-btn,
+body.is-mobile #theme-btn,
+body.is-mobile #menu-stealth-row {
   display: none !important;
 }
 body.is-mobile *,

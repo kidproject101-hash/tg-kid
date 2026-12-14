@@ -5,7 +5,7 @@
   if (window.tg && !window.__TGKID_FORCE_MOBILE__) return;
 
   const BUILTIN_CREDS = { apiId: 35407289, apiHash: '07f5a24887cfd2056572ea3141afbd68' };
-  const APP_VERSION = window.__TGKID_BUNDLED_VERSION__ || '1.0.6';
+  const APP_VERSION = window.__TGKID_BUNDLED_VERSION__ || '1.0.7';
   const CURRENT_HASH = window.__TGKID_ACTIVE_HASH__ || APP_VERSION;
 
   const listeners = new Map();

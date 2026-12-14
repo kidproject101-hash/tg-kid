@@ -257,9 +257,9 @@ function setTheme(t) {
   document.body.classList.add(t);
   localStorage.setItem('tgkid-theme', t);
   if ($('tb-mode-pill')) $('tb-mode-pill').textContent = t === 'dark' ? 'Velvet Dusk' : 'Soft Cloud';
-  if ($('tb-theme-ico')) {
-    $('tb-theme-ico').className = `fa-sharp-duotone fa-light fa-${t === 'dark' ? 'sun' : 'moon'}`;
-  }
+  const icoCls = `fa-sharp-duotone fa-light fa-${t === 'dark' ? 'sun' : 'moon'}`;
+  if ($('tb-theme-ico')) $('tb-theme-ico').className = icoCls;
+  if ($('side-theme-ico')) $('side-theme-ico').className = icoCls;
   if (typeof syncSettingsThemeBtn === 'function') syncSettingsThemeBtn();
 }
 setTheme(localStorage.getItem('tgkid-theme') || 'dark');
@@ -269,6 +269,11 @@ $('theme-btn').addEventListener('click', () => {
 });
 if ($('tb-theme-btn')) {
   $('tb-theme-btn').addEventListener('click', () => {
+    setTheme(document.body.classList.contains('dark') ? 'light' : 'dark');
+  });
+}
+if ($('side-theme-btn')) {
+  $('side-theme-btn').addEventListener('click', () => {
     setTheme(document.body.classList.contains('dark') ? 'light' : 'dark');
   });
 }
@@ -299,8 +304,39 @@ function syncAccountsState(accounts, activeId) {
   if (Array.isArray(accounts)) state.accounts = accounts;
   if (activeId !== undefined) state.activeAccountId = activeId;
   renderAccountRail();
+  renderSettingsAccounts();
   $('manage-acc-label').textContent = `Manage accounts (${state.accounts.length})`;
   if (!$('accounts-modal').classList.contains('hidden')) renderAccountsModal();
+}
+
+function renderSettingsAccounts() {
+  const list = $('set-accounts-list');
+  if (!list) return;
+  list.textContent = '';
+  for (const acc of state.accounts) {
+    const isCurrent = acc.id === state.activeAccountId;
+    const row = el('button', 'set-acc-row' + (isCurrent ? ' active' : ''));
+    row.type = 'button';
+    const meta = el('div', 'set-acc-meta grow');
+    const sub = [acc.username ? '@' + acc.username : '', acc.phone ? '+' + String(acc.phone).replace(/^\+/, '') : '']
+      .filter(Boolean).join(' \u00B7 ');
+    meta.append(
+      el('div', 'set-acc-name', acc.name || 'Account'),
+      el('div', 'muted small', sub || (isCurrent ? 'Active session' : 'Tap to switch'))
+    );
+    const right = el('div', 'set-acc-right');
+    if (acc.unread > 0 && !isCurrent) {
+      right.append(el('span', 'badge', String(acc.unread)));
+    }
+    right.append(el('span', 'set-acc-pill' + (isCurrent ? ' active' : ''), isCurrent ? 'Active' : 'Switch'));
+    row.append(makeAccountAvatar(acc, false), meta, right);
+    row.addEventListener('click', () => {
+      if (isCurrent) return;
+      $('settings-modal').classList.add('hidden');
+      switchToAccount(acc.id);
+    });
+    list.append(row);
+  }
 }
 
 function renderAccountRail() {
@@ -3190,6 +3226,7 @@ async function openSettingsModal() {
     slot.append(makeAccountAvatar(state.me, false));
   }
   $('settings-modal').classList.remove('hidden');
+  renderSettingsAccounts();
   refreshUpdateInfo();
   refreshMobileSyncUI();
   loadContentSettings();
@@ -3275,6 +3312,12 @@ if ($('set-save-profile')) {
     toast('Profile updated', 'success');
   });
 }
+if ($('set-add-account')) {
+  $('set-add-account').addEventListener('click', () => {
+    $('settings-modal').classList.add('hidden');
+    openAddAccount();
+  });
+}
 if ($('set-manage-accounts')) {
   $('set-manage-accounts').addEventListener('click', () => {
     $('settings-modal').classList.add('hidden');
@@ -3337,6 +3380,13 @@ if ($('set-open-vault')) {
   $('set-open-vault').addEventListener('click', () => {
     $('settings-modal').classList.add('hidden');
     openVaultModal('deleted');
+  });
+}
+if ($('set-refresh-stories')) {
+  $('set-refresh-stories').addEventListener('click', () => {
+    $('settings-modal').classList.add('hidden');
+    toast('Refreshing stories...');
+    loadStories();
   });
 }
 if ($('set-open-premium')) {

@@ -189,6 +189,9 @@
           <i class="fa-sharp-duotone fa-light fa-user-secret"></i>
           <span>Stealth</span>
         </button>
+        <button id="side-theme-btn" type="button" class="icon small-icon mobile-only-btn" title="Toggle Dark / Light mode">
+          <i id="side-theme-ico" class="fa-sharp-duotone fa-light fa-sun"></i>
+        </button>
         <button id="stories-refresh-btn" type="button" class="icon small-icon" title="Refresh Stories">
           <i class="fa-sharp-duotone fa-light fa-circle-play"></i>
         </button>
@@ -357,7 +360,7 @@
       <i class="fa-sharp-duotone fa-light fa-star ico-prem"></i>
       <span>Telegram Premium features</span>
     </button>
-    <label class="menu-item">
+    <label id="menu-stealth-row" class="menu-item">
       <i class="fa-sharp-duotone fa-light fa-eye"></i>
       <span class="grow">Send read receipts</span>
       <input id="receipts" type="checkbox" />
@@ -697,8 +700,9 @@
           </button>
         </div>
 
-        <div class="set-group" data-cat="account" data-search="my account profile name bio username">
-          <div class="set-group-title"><i class="fa-sharp-duotone fa-light fa-circle-user"></i> My Account</div>
+        <div class="set-group" data-cat="account" data-search="my account profile name bio username account list switch add account">
+          <div class="set-group-title"><i class="fa-sharp-duotone fa-light fa-circle-user"></i> My Account &amp; Accounts</div>
+          <div id="set-accounts-list" class="set-accounts-list"></div>
           <div class="set-account-form">
             <div class="set-two-col">
               <div>
@@ -715,6 +719,9 @@
             <div class="set-row-actions">
               <button id="set-save-profile" type="button" class="primary small-primary">
                 <i class="fa-sharp-duotone fa-light fa-check"></i> Save profile
+              </button>
+              <button id="set-add-account" type="button" class="ghost small-btn">
+                <i class="fa-sharp-duotone fa-light fa-user-plus"></i> Add account
               </button>
               <button id="set-manage-accounts" type="button" class="ghost small-btn">
                 <i class="fa-sharp-duotone fa-light fa-layer-group"></i> Manage accounts
@@ -839,11 +846,12 @@
           </label>
         </div>
 
-        <div class="set-group" data-cat="advanced" data-search="folders vault archived chats premium shortcuts advanced cache export">
-          <div class="set-group-title"><i class="fa-sharp-duotone fa-light fa-sliders"></i> Folders, Premium &amp; Advanced</div>
+        <div class="set-group" data-cat="advanced" data-search="folders vault archived chats premium shortcuts advanced cache export refresh story stories deleted edited">
+          <div class="set-group-title"><i class="fa-sharp-duotone fa-light fa-sliders"></i> Folders, Stories &amp; Vault</div>
           <div class="set-pill-grid">
             <button id="set-open-archived" type="button" class="set-action-chip"><i class="fa-sharp-duotone fa-light fa-box-archive"></i><span>Archived Chats</span></button>
             <button id="set-open-vault" type="button" class="set-action-chip"><i class="fa-sharp-duotone fa-light fa-clock-rotate-left"></i><span>Deleted &amp; Edited</span></button>
+            <button id="set-refresh-stories" type="button" class="set-action-chip"><i class="fa-sharp-duotone fa-light fa-circle-play"></i><span>Refresh Stories</span></button>
             <button id="set-open-premium" type="button" class="set-action-chip"><i class="fa-sharp-duotone fa-light fa-star ico-prem"></i><span>Telegram Premium</span></button>
             <button id="set-open-shortcuts" type="button" class="set-action-chip"><i class="fa-sharp-duotone fa-light fa-keyboard"></i><span>Shortcuts</span></button>
             <button id="set-clear-cache" type="button" class="set-action-chip"><i class="fa-sharp-duotone fa-light fa-broom"></i><span>Clear Media Cache</span></button>
