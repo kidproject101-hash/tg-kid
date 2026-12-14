@@ -272,21 +272,27 @@ if ($('tb-theme-btn')) {
     setTheme(document.body.classList.contains('dark') ? 'light' : 'dark');
   });
 }
+function syncWinMaxIcon(maximized) {
+  const icoEl = $('win-max-ico');
+  const btnEl = $('win-max');
+  if (icoEl) {
+    icoEl.className = `fa-sharp-duotone fa-light fa-${maximized ? 'window-restore' : 'window-maximize'}`;
+  }
+  if (btnEl) {
+    const label = maximized ? 'Restore' : 'Maximize';
+    btnEl.title = label;
+    btnEl.setAttribute('aria-label', label);
+  }
+}
 if ($('win-min')) $('win-min').addEventListener('click', () => window.tg.winMinimize());
 if ($('win-max')) {
   $('win-max').addEventListener('click', async () => {
     const r = await window.tg.winMaximize();
-    if ($('win-max-ico') && r) {
-      $('win-max-ico').className = `fa-sharp-duotone fa-light fa-${r.maximized ? 'clone' : 'square'}`;
-    }
+    if (r) syncWinMaxIcon(!!r.maximized);
   });
 }
 if ($('win-close')) $('win-close').addEventListener('click', () => window.tg.winClose());
-window.tg.onWinMaximized((max) => {
-  if ($('win-max-ico')) {
-    $('win-max-ico').className = `fa-sharp-duotone fa-light fa-${max ? 'clone' : 'square'}`;
-  }
-});
+window.tg.onWinMaximized((max) => syncWinMaxIcon(!!max));
 
 // ---------- multi-account rail & manager ----------
 function syncAccountsState(accounts, activeId) {
@@ -5269,9 +5275,7 @@ document.addEventListener('keydown', (e) => {
   applyClientSettings(s);
   await ensureStreamInfo();
   window.tg.winIsMaximized().then((wr) => {
-    if ($('win-max-ico') && wr) {
-      $('win-max-ico').className = `fa-sharp-duotone fa-light fa-${wr.maximized ? 'clone' : 'square'}`;
-    }
+    if (wr) syncWinMaxIcon(!!wr.maximized);
   }).catch(() => {});
   refreshUpdateInfo().then((info) => {
     if (info && info.autoCheckUpdates && info.updateFeedUrl) {

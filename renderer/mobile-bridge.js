@@ -5,7 +5,7 @@
   if (window.tg && !window.__TGKID_FORCE_MOBILE__) return;
 
   const BUILTIN_CREDS = { apiId: 35407289, apiHash: '07f5a24887cfd2056572ea3141afbd68' };
-  const APP_VERSION = window.__TGKID_BUNDLED_VERSION__ || '1.0.1';
+  const APP_VERSION = window.__TGKID_BUNDLED_VERSION__ || '1.0.3';
   const CURRENT_HASH = window.__TGKID_ACTIVE_HASH__ || APP_VERSION;
 
   const listeners = new Map();
@@ -293,10 +293,26 @@
   async function resolveEntity(ctx, key) {
     const s = String(key || '');
     if (s === 'me') return ctx.client.getEntity('me');
-    if (ctx.entities.has(s)) return ctx.entities.get(s);
+    const cached = ctx.entities.get(s);
+    if (cached && !cached.min) return cached;
     const { bigInt } = getVendor();
-    try { return await ctx.client.getEntity(bigInt(s)); } catch {}
-    return await ctx.client.getEntity(s);
+    try {
+      const fresh = await ctx.client.getEntity(bigInt(s));
+      if (fresh && !fresh.min) {
+        ctx.entities.set(s, fresh);
+        return fresh;
+      }
+      if (fresh) return fresh;
+    } catch {}
+    try {
+      const freshStr = await ctx.client.getEntity(s);
+      if (freshStr) {
+        if (!freshStr.min) ctx.entities.set(s, freshStr);
+        return freshStr;
+      }
+    } catch {}
+    if (cached) return cached;
+    throw new Error('Could not resolve peer ' + s);
   }
 
   function mapReactions(mr) {
@@ -328,7 +344,8 @@
     for (const u of users || []) {
       try {
         const pid = String(getPeerId(u));
-        ctx.entities.set(pid, u);
+        const cur = ctx.entities.get(pid);
+        if (!cur || cur.min || !u.min) ctx.entities.set(pid, u);
         const nm = userName(u);
         if (nm) ctx.titles.set(pid, nm);
       } catch {}
@@ -336,7 +353,8 @@
     for (const c of chats || []) {
       try {
         const pid = String(getPeerId(c));
-        ctx.entities.set(pid, c);
+        const cur = ctx.entities.get(pid);
+        if (!cur || cur.min || !c.min) ctx.entities.set(pid, c);
         if (c.title) ctx.titles.set(pid, c.title);
       } catch {}
     }
@@ -370,11 +388,38 @@
     return { type: 'other', spoiler };
   }
 
+  function previewText(m) {
+    if (!m) return '';
+    if (m.text) return m.text;
+    if (m.media && m.media.type) return `[${m.media.type}]`;
+    return '';
+  }
+
+  function userStatusInfo(st) {
+    const { Api } = getVendor();
+    if (!st) return { kind: 'long' };
+    if (Api.UserStatusOnline && st instanceof Api.UserStatusOnline) return { kind: 'online' };
+    if (Api.UserStatusOffline && st instanceof Api.UserStatusOffline) return { kind: 'offline', at: (st.wasOnline || 0) * 1000 };
+    if (Api.UserStatusRecently && st instanceof Api.UserStatusRecently) return { kind: 'recently' };
+    if (Api.UserStatusLastWeek && st instanceof Api.UserStatusLastWeek) return { kind: 'week' };
+    if (Api.UserStatusLastMonth && st instanceof Api.UserStatusLastMonth) return { kind: 'month' };
+    return { kind: 'long' };
+  }
+
   function serializeMobileMsg(ctx, chatId, m) {
     const { getPeerId } = getVendor();
     ctx.rawMsgs.set(`${chatId}:${m.id}`, m);
     let senderId = '';
     try { if (m.fromId) senderId = String(getPeerId(m.fromId)); } catch {}
+    if (!senderId && m.sender && m.sender.id) {
+      try { senderId = String(getPeerId(m.sender)); } catch {}
+    }
+    if (m.sender && senderId) {
+      const cur = ctx.entities.get(senderId);
+      if (!cur || cur.min || !m.sender.min) ctx.entities.set(senderId, m.sender);
+      const snm = userName(m.sender);
+      if (snm) ctx.titles.set(senderId, snm);
+    }
     const senderEnt = senderId ? ctx.entities.get(senderId) : null;
     const msg = {
       id: m.id,
@@ -774,6 +819,7 @@
       return { ok: true, accounts: mStore.accounts.map((a) => ({ ...a, online: mSessions.has(a.id), unread: 0 })) };
     },
     'tg:chats': async () => {
+      const { Api } = getVendor();
       const ctx = activeMCtx();
       const [mainDialogs, archDialogs] = await Promise.all([
         ctx.client.getDialogs({ limit: 120, folder: 0 }),
@@ -782,10 +828,16 @@
       const mapD = (d, arch) => {
         const id = String(d.id);
         const title = d.title || d.name || 'Chat';
-        ctx.entities.set(id, d.entity);
+        if (d.entity) {
+          const cur = ctx.entities.get(id);
+          if (!cur || cur.min || !d.entity.min) ctx.entities.set(id, d.entity);
+        }
         ctx.titles.set(id, title);
-        const last = d.message ? serializeMobileMsg(ctx, id, d.message) : null;
+        const lastMsg = d.message ? serializeMobileMsg(ctx, id, d.message) : null;
         const mu = d.dialog && d.dialog.notifySettings && d.dialog.notifySettings.muteUntil;
+        const isBroadcast = !!(Api.Channel && d.entity instanceof Api.Channel && d.entity.broadcast);
+        const isUser = !!d.isUser;
+        const isGroup = !!d.isGroup;
         return {
           id,
           title,
@@ -793,9 +845,18 @@
           muted: !!(mu && mu > Date.now() / 1000),
           pinned: !!(d.pinned && !arch),
           archived: arch || (d.dialog && d.dialog.folderId === 1),
-          type: d.isChannel ? (d.isGroup ? 'group' : 'channel') : d.isGroup ? 'group' : 'user',
+          restricted: !!(d.entity && d.entity.restricted),
+          noforwards: !!(d.entity && d.entity.noforwards),
+          date: (d.date || (d.message && d.message.date) || 0) * 1000,
+          last: lastMsg ? previewText(lastMsg) : '',
+          lastOut: !!(lastMsg && lastMsg.out),
+          type: isUser ? 'user' : isGroup ? 'group' : 'channel',
+          isUser,
+          isGroup,
+          isBroadcast,
+          isContact: !!(Api.User && d.entity instanceof Api.User && d.entity.contact),
+          isBot: !!(Api.User && d.entity instanceof Api.User && d.entity.bot),
           premium: !!(d.entity && d.entity.premium),
-          last,
         };
       };
       const seen = new Set();
@@ -811,35 +872,55 @@
       if (!Api.messages || !Api.messages.GetDialogFilters) {
         return { ok: true, folders: [{ id: 'all', title: 'All', isDefault: true }] };
       }
-      const res = await ctx.client.invoke(new Api.messages.GetDialogFilters());
-      const raw = (res && res.filters) || [];
-      const folders = [];
-      const peerIdOf = (p) => { try { return String(getPeerId(p)); } catch { return ''; } };
-      for (const f of raw) {
-        if (Api.DialogFilterDefault && f instanceof Api.DialogFilterDefault) {
-          folders.push({ id: 'all', title: 'All', isDefault: true });
-        } else if ((Api.DialogFilter && f instanceof Api.DialogFilter) || (Api.DialogFilterChatlist && f instanceof Api.DialogFilterChatlist)) {
-          folders.push({
-            id: String(f.id),
-            title: (f.title && f.title.text) || String(f.title || 'Folder'),
-            emoticon: f.emoticon || '',
-            isDefault: false,
-            contacts: !!f.contacts,
-            nonContacts: !!f.nonContacts,
-            groups: !!f.groups,
-            broadcasts: !!f.broadcasts,
-            bots: !!f.bots,
-            excludeMuted: !!f.excludeMuted,
-            excludeRead: !!f.excludeRead,
-            excludeArchived: !!f.excludeArchived,
-            pinnedPeers: (f.pinnedPeers || []).map(peerIdOf).filter(Boolean),
-            includePeers: (f.includePeers || []).map(peerIdOf).filter(Boolean),
-            excludePeers: (f.excludePeers || []).map(peerIdOf).filter(Boolean),
-          });
+      try {
+        const res = await ctx.client.invoke(new Api.messages.GetDialogFilters());
+        const raw = Array.isArray(res) ? res : ((res && res.filters) || []);
+        const folders = [];
+        const peerIdOf = (p) => {
+          if (!p) return '';
+          if (Api.InputPeerSelf && p instanceof Api.InputPeerSelf) return String(ctx.id);
+          try { return String(getPeerId(p)); } catch { return ''; }
+        };
+        const titleOf = (t) => {
+          if (!t) return 'Folder';
+          if (typeof t === 'string') return t;
+          if (typeof t.text === 'string') return t.text;
+          return String(t);
+        };
+        for (const f of raw) {
+          if (!f) continue;
+          if ((Api.DialogFilterDefault && f instanceof Api.DialogFilterDefault) || f.className === 'DialogFilterDefault') {
+            folders.push({ id: 'all', title: 'All', isDefault: true });
+          } else if (
+            (Api.DialogFilter && f instanceof Api.DialogFilter) ||
+            (Api.DialogFilterChatlist && f instanceof Api.DialogFilterChatlist) ||
+            f.className === 'DialogFilter' ||
+            f.className === 'DialogFilterChatlist'
+          ) {
+            folders.push({
+              id: String(f.id),
+              title: titleOf(f.title),
+              emoticon: f.emoticon || '',
+              isDefault: false,
+              contacts: !!f.contacts,
+              nonContacts: !!f.nonContacts,
+              groups: !!f.groups,
+              broadcasts: !!f.broadcasts,
+              bots: !!f.bots,
+              excludeMuted: !!f.excludeMuted,
+              excludeRead: !!f.excludeRead,
+              excludeArchived: !!f.excludeArchived,
+              pinnedPeers: (f.pinnedPeers || []).map(peerIdOf).filter(Boolean),
+              includePeers: (f.includePeers || []).map(peerIdOf).filter(Boolean),
+              excludePeers: (f.excludePeers || []).map(peerIdOf).filter(Boolean),
+            });
+          }
         }
+        if (!folders.some((f) => f.isDefault)) folders.unshift({ id: 'all', title: 'All', isDefault: true });
+        return { ok: true, folders };
+      } catch (e) {
+        return { ok: true, folders: [{ id: 'all', title: 'All', isDefault: true }], error: errMsg(e) };
       }
-      if (!folders.some((f) => f.isDefault)) folders.unshift({ id: 'all', title: 'All', isDefault: true });
-      return { ok: true, folders };
     },
     'tg:messages': async ({ chatId, limit = 40, offsetId = 0 }) => {
       const ctx = activeMCtx();
@@ -1020,15 +1101,21 @@
       return { ok: true, url };
     },
     'tg:profile': async ({ chatId, userId } = {}) => {
-      const { Api, getPeerId, QRCode } = getVendor();
+      const { Api, getPeerId, QRCode, Buffer } = getVendor();
       const ctx = activeMCtx();
       const key = String(userId || chatId);
       const ent = await resolveEntity(ctx, key);
+      let inputEnt = ent;
+      try { inputEnt = await ctx.client.getInputEntity(ent); } catch {}
       const p = { id: key };
       if (ent instanceof Api.User) {
-        const res = await ctx.client.invoke(new Api.users.GetFullUser({ id: ent }));
-        const u = (res.users || []).find((x) => String(x.id) === String(ent.id)) || ent;
-        const f = res.fullUser || {};
+        let u = ent;
+        let f = {};
+        try {
+          const res = await ctx.client.invoke(new Api.users.GetFullUser({ id: inputEnt }));
+          u = (res.users || []).find((x) => String(x.id) === String(ent.id)) || ent;
+          f = res.fullUser || {};
+        } catch {}
         p.id = String(u.id);
         p.kind = u.bot ? 'bot' : 'user';
         p.title = userName(u) || 'Deleted Account';
@@ -1044,43 +1131,115 @@
         p.contact = !!u.contact;
         p.mutualContact = !!u.mutualContact;
         p.hasStories = Boolean(u.storiesMaxId && !u.storiesUnavailable);
+        p.status = u.bot ? { kind: 'bot' } : userStatusInfo(u.status);
         p.about = f.about || '';
+        if (f.botInfo && f.botInfo.description) p.botDescription = f.botInfo.description;
         p.commonChats = f.commonChatsCount || 0;
         p.blocked = !!f.blocked;
+        p.phoneCalls = !!f.phoneCallsAvailable;
+        if (f.birthday) p.birthday = { day: f.birthday.day, month: f.birthday.month, year: f.birthday.year || null };
+        if (f.businessLocation && f.businessLocation.address) p.location = f.businessLocation.address;
+        if (f.personalChannelId) p.personalChannelId = '-100' + String(f.personalChannelId);
         const mu = f.notifySettings && f.notifySettings.muteUntil;
         p.muted = !!(mu && mu > Date.now() / 1000);
       } else if (ent instanceof Api.Channel) {
-        const res = await ctx.client.invoke(new Api.channels.GetFullChannel({ channel: ent }));
-        const ch = (res.chats || []).find((x) => String(x.id) === String(ent.id)) || ent;
-        const f = res.fullChat || {};
+        let ch = ent;
+        let f = {};
+        try {
+          const res = await ctx.client.invoke(new Api.channels.GetFullChannel({ channel: inputEnt }));
+          ch = (res.chats || []).find((x) => String(x.id) === String(ent.id)) || ent;
+          f = res.fullChat || {};
+        } catch {}
         p.id = String(getPeerId(ch));
         p.kind = ch.broadcast ? 'channel' : 'group';
         p.title = ch.title || 'Channel';
         p.username = activeUsername(ch);
+        p.usernames = Array.isArray(ch.usernames) ? ch.usernames.map((x) => x.username).filter(Boolean) : [];
         p.verified = !!ch.verified;
+        p.scam = !!(ch.scam || ch.fake);
+        p.hasStories = Boolean(ch.storiesMaxId && !ch.storiesUnavailable);
         p.about = f.about || '';
         p.members = f.participantsCount || ch.participantsCount || 0;
+        p.online = f.onlineCount || 0;
+        p.admins = f.adminsCount || 0;
         p.inviteLink = (f.exportedInvite && f.exportedInvite.link) || '';
+        if (ch.date) p.created = ch.date * 1000;
         const mu = f.notifySettings && f.notifySettings.muteUntil;
         p.muted = !!(mu && mu > Date.now() / 1000);
       } else if (ent instanceof Api.Chat) {
-        const res = await ctx.client.invoke(new Api.messages.GetFullChat({ chatId: ent.id }));
-        const f = res.fullChat || {};
+        let f = {};
+        try {
+          const res = await ctx.client.invoke(new Api.messages.GetFullChat({ chatId: ent.id }));
+          f = res.fullChat || {};
+        } catch {}
         p.id = String(getPeerId(ent));
         p.kind = 'group';
         p.title = ent.title || 'Group';
         p.about = f.about || '';
-        p.members = ent.participantsCount || 0;
+        p.members = (f.participants && Array.isArray(f.participants.participants) && f.participants.participants.length) || ent.participantsCount || 0;
+        p.inviteLink = (f.exportedInvite && f.exportedInvite.link) || '';
+        const mu = f.notifySettings && f.notifySettings.muteUntil;
+        p.muted = !!(mu && mu > Date.now() / 1000);
       }
-      try {
-        const { Buffer } = getVendor();
-        const buf = await ctx.client.downloadProfilePhoto(ent, { isBig: true });
-        if (buf && buf.length) p.photo = 'data:image/jpeg;base64,' + Buffer.from(buf).toString('base64');
-      } catch {}
+      const counterDefs = [
+        ['photos', 'InputMessagesFilterPhotos'],
+        ['videos', 'InputMessagesFilterVideo'],
+        ['files', 'InputMessagesFilterDocument'],
+        ['links', 'InputMessagesFilterUrl'],
+        ['voice', 'InputMessagesFilterVoice'],
+        ['music', 'InputMessagesFilterMusic'],
+        ['gifs', 'InputMessagesFilterGif'],
+      ].filter(([, cls]) => Api[cls]);
+      const [photoUrl, counters, storiesCount] = await Promise.all([
+        (async () => {
+          try {
+            const buf = await Promise.race([
+              ctx.client.downloadProfilePhoto(ent, { isBig: true }),
+              new Promise((resolve) => setTimeout(() => resolve(null), 6000)),
+            ]);
+            if (buf && buf.length) return 'data:image/jpeg;base64,' + Buffer.from(buf).toString('base64');
+          } catch {}
+          return null;
+        })(),
+        (async () => {
+          if (p.isSelf || !counterDefs.length || !Api.messages.GetSearchCounters) return null;
+          try {
+            const res = await Promise.race([
+              ctx.client.invoke(new Api.messages.GetSearchCounters({
+                peer: inputEnt,
+                filters: counterDefs.map(([, cls]) => new Api[cls]()),
+              })),
+              new Promise((resolve) => setTimeout(() => resolve(null), 5000)),
+            ]);
+            if (!res) return null;
+            const out = {};
+            for (const c of res) {
+              const def = counterDefs.find(([, cls]) => c.filter instanceof Api[cls]);
+              if (def) out[def[0]] = c.count || 0;
+            }
+            return out;
+          } catch { return null; }
+        })(),
+        (async () => {
+          try {
+            if (Api.stories && Api.stories.GetPinnedStories) {
+              const r = await ctx.client.invoke(new Api.stories.GetPinnedStories({ peer: inputEnt, offsetId: 0, limit: 1 }));
+              if (r && typeof r.count === 'number') return r.count;
+              if (r && Array.isArray(r.stories)) return r.stories.length;
+            }
+          } catch {}
+          return 0;
+        })(),
+      ]);
+      if (photoUrl) p.photo = photoUrl;
+      if (counters) p.counters = counters;
+      p.storiesCount = storiesCount || 0;
+      if (p.storiesCount > 0) p.hasStories = true;
+      p.inDialogs = ctx.entities.has(p.id);
       if (QRCode && p.username) {
         try { p.qrImage = await QRCode.toDataURL('https://t.me/' + p.username, { margin: 2, width: 220 }); } catch {}
       }
-      ctx.entities.set(p.id, ent);
+      if (!ent.min || !ctx.entities.has(p.id)) ctx.entities.set(p.id, ent);
       ctx.titles.set(p.id, p.title);
       return { ok: true, profile: p };
     },
@@ -1396,9 +1555,12 @@
         if (!ctx.storiesByPeer.has(peerId)) ctx.storiesByPeer.set(peerId, new Map());
         stories.forEach((s) => ctx.storiesByPeer.get(peerId).set(s.id, s));
         const maxReadId = ps.maxReadId || 0;
+        const isChannel = Api.Channel && ent instanceof Api.Channel;
         peers.push({
           id: peerId,
           title: (ent && (userName(ent) || ent.title)) || ctx.titles.get(peerId) || 'Story',
+          type: isChannel ? (ent.broadcast ? 'channel' : 'group') : 'user',
+          username: activeUsername(ent),
           isSelf: !!(ent && ent.self),
           premium: !!(ent && ent.premium),
           maxReadId,
@@ -1410,6 +1572,9 @@
             date: (s.date || 0) * 1000,
             caption: s.caption || '',
             out: !!s.out,
+            edited: !!s.edited,
+            closeFriends: !!s.closeFriends,
+            noforwards: !!s.noforwards,
             sentReaction: mapSentReaction(s.sentReaction),
             hasViewers: !!(s.views && s.views.hasViewers),
             viewsCount: (s.views && s.views.viewsCount) || 0,
@@ -1418,7 +1583,14 @@
           })),
         });
       }
-      return { ok: true, peers };
+      peers.sort((a, b) => {
+        if (a.isSelf !== b.isSelf) return a.isSelf ? -1 : 1;
+        const au = a.unreadCount > 0 ? 1 : 0;
+        const bu = b.unreadCount > 0 ? 1 : 0;
+        if (bu !== au) return bu - au;
+        return b.latestDate - a.latestDate;
+      });
+      return { ok: true, peers, stealthMode: !!res.stealthMode };
     },
     'tg:stories-peer': async ({ peerId, pinned = false }) => {
       const { Api, getPeerId } = getVendor();
@@ -1449,6 +1621,9 @@
           caption: s.caption || '',
           pinned: !!s.pinned,
           out: !!s.out,
+          edited: !!s.edited,
+          closeFriends: !!s.closeFriends,
+          noforwards: !!s.noforwards,
           sentReaction: mapSentReaction(s.sentReaction),
           hasViewers: !!(s.views && s.views.hasViewers),
           viewsCount: (s.views && s.views.viewsCount) || 0,
@@ -1456,11 +1631,21 @@
           reactionsCount: (s.views && s.views.reactionsCount) || 0,
         };
       });
+      items.sort((a, b) => a.date - b.date || a.id - b.id);
+      const isChannel = Api.Channel && ent instanceof Api.Channel;
       return {
         ok: true,
-        peer: { id: canonId, title: userName(ent) || ent.title || 'Story', isSelf: !!ent.self, premium: !!ent.premium },
+        peer: {
+          id: canonId,
+          title: userName(ent) || ent.title || 'Story',
+          type: isChannel ? (ent.broadcast ? 'channel' : 'group') : 'user',
+          username: activeUsername(ent),
+          isSelf: !!ent.self,
+          premium: !!ent.premium,
+        },
         maxReadId,
         stories: items,
+        stealth: !localSettings.sendReadReceipts,
       };
     },
     'tg:story-media': async ({ peerId, storyId }) => {
@@ -1483,13 +1668,48 @@
     'tg:story-react': async ({ peerId, storyId, key }) => {
       const { Api, bigInt } = getVendor();
       const ctx = activeMCtx();
-      const inputPeer = await ctx.client.getInputEntity(await resolveEntity(ctx, peerId));
-      const reaction = !key
-        ? new Api.ReactionEmpty()
-        : String(key).startsWith('doc:')
-          ? new Api.ReactionCustomEmoji({ documentId: bigInt(String(key).slice(4)) })
-          : new Api.ReactionEmoji({ emoticon: String(key) });
-      await ctx.client.invoke(new Api.stories.SendReaction({ peer: inputPeer, storyId: Number(storyId), reaction, addToRecent: true }));
+      const pid = String(peerId);
+      const sid = Number(storyId);
+      const ent = await resolveEntity(ctx, pid);
+      let inputPeer = await ctx.client.getInputEntity(ent);
+      const buildReaction = (k) => {
+        if (!k) return new Api.ReactionEmpty();
+        if (String(k).startsWith('doc:')) return new Api.ReactionCustomEmoji({ documentId: bigInt(String(k).slice(4)) });
+        return new Api.ReactionEmoji({ emoticon: String(k) });
+      };
+      let reaction = buildReaction(key);
+      const sendIt = (p, rx) => ctx.client.invoke(new Api.stories.SendReaction({
+        peer: p,
+        storyId: sid,
+        reaction: rx,
+        addToRecent: true,
+      }));
+      try {
+        await sendIt(inputPeer, reaction);
+      } catch (e) {
+        const msg = errMsg(e);
+        if (/REACTION_INVALID/i.test(msg) && key && !String(key).startsWith('doc:')) {
+          const stripped = String(key).replace(/\uFE0F/g, '');
+          if (stripped && stripped !== String(key)) {
+            reaction = buildReaction(stripped);
+            await sendIt(inputPeer, reaction);
+          } else {
+            throw e;
+          }
+        } else if (/PEER_ID_INVALID|USER_ID_INVALID|CHANNEL_INVALID/i.test(msg)) {
+          const dialogs = await ctx.client.getDialogs({ limit: 100 }).catch(() => []);
+          for (const d of dialogs) {
+            if (d && d.entity && !d.entity.min) ctx.entities.set(String(d.id), d.entity);
+          }
+          const refreshed = ctx.entities.get(pid) || (await resolveEntity(ctx, pid));
+          inputPeer = await ctx.client.getInputEntity(refreshed);
+          await sendIt(inputPeer, reaction);
+        } else {
+          throw e;
+        }
+      }
+      const raw = ctx.storiesByPeer.get(pid) && ctx.storiesByPeer.get(pid).get(sid);
+      if (raw) raw.sentReaction = reaction;
       return { ok: true, sentReaction: mapSentReaction(reaction) };
     },
     'tg:story-views': async ({ peerId, storyId, offset = '', limit = 50, q = '', justContacts = false, reactionsFirst = true, forwardsFirst = false }) => {
