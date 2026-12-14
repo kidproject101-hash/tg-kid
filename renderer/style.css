@@ -3573,28 +3573,23 @@ body.is-mobile select {
   font-size: 16px !important;
 }
 body.is-mobile #titlebar {
-  height: calc(40px + env(safe-area-inset-top, 0px));
-  padding: env(safe-area-inset-top, 0px) 12px 4px;
-  background: var(--bg);
-}
-body.is-mobile.mobile-chat-open #titlebar {
   height: env(safe-area-inset-top, 0px);
   padding: 0;
   overflow: hidden;
   border-bottom: 0;
+  background: var(--bg);
 }
-body.is-mobile.mobile-chat-open #titlebar > * {
+body.is-mobile #titlebar > * {
   display: none;
 }
 body.is-mobile .screen {
-  inset: calc(40px + env(safe-area-inset-top, 0px)) 0 0 0;
+  inset: env(safe-area-inset-top, 0px) 0 0 0;
 }
 body.is-mobile #main {
-  height: calc(100vh - 40px - env(safe-area-inset-top, 0px));
+  height: calc(100vh - env(safe-area-inset-top, 0px));
   padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
 }
 body.is-mobile.mobile-chat-open #main {
-  height: calc(100vh - env(safe-area-inset-top, 0px));
   padding-bottom: 0;
 }
 

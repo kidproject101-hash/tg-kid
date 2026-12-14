@@ -1,7 +1,7 @@
 {
   "name": "tg-kid",
   "productName": "TG-KID",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "description": "TG-KID - Telegram desktop client to log in and read chats",
   "main": "main.js",
   "author": "TG-KID",
@@ -9,6 +9,7 @@
   "scripts": {
     "start": "electron .",
     "mobile:sync": "node scripts/build-mobile-web.js",
+    "mobile:preview": "node scripts/mobile-preview.js",
     "dist": "electron-builder --win --x64 --publish never && node scripts/build-mobile-web.js"
   },
   "dependencies": {
